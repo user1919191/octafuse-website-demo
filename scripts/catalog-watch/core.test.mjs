@@ -160,6 +160,28 @@ test('UTF-16 node offsets preserve non-ASCII text and inline arrays', async t =>
   assert.ok(after.includes('测试😀 '));
 });
 
+test('official aliases, token multipliers and peak prices preserve distinct comparison semantics', async t => {
+  const root = sandbox(t);
+  const file = path.join(root, 'scripts/catalog-watch/fixtures/evidence.json');
+  const source = readJson(file);
+  source.model_aliases = { 'fixture-official-alias': 'claude-haiku-4.5' };
+  source.unit_multipliers = { K_tokens: 1000, M_tokens: 1000000 };
+  source.allowed_modes = ['standard', 'off-peak', 'peak']; source.catalog_base_mode = 'off-peak';
+  source.blocks = [{ id: 'block-0', text: 'fixture-official-alias CONTEXT LENGTH | 201K | INPUT PEAK | 0.4 USD/1M_tokens |' }];
+  fs.writeFileSync(file, JSON.stringify(source));
+  const bundle = await collect(root, 'replay', path.join(root, 'run'));
+  const common = { type: 'number', source_id: source.source_id, locator: 'block-0', excerpt: 'CONTEXT LENGTH | 201K |' };
+  const observations = { schema_version: 1, mode: 'replay', unverified: [], observations: [
+    { ...common, dimensions: { region: 'global', plan: 'standard', mode: 'standard' }, data: { model_id: 'fixture-official-alias', field: 'context_window', raw_decimal: '201', unit: 'K_tokens' } },
+    { ...common, excerpt: 'INPUT PEAK | 0.4 USD/1M_tokens |', dimensions: { region: 'global', plan: 'standard', mode: 'peak' }, data: { model_id: 'fixture-official-alias', field: 'input_price', currency: 'usd', tier_upto: null, raw_decimal: '0.4', unit: 'USD/1M_tokens' } },
+  ] };
+  const p = plan(root, bundle, observations);
+  assert.equal(p.facts.length, 2); assert.equal(p.operations.length, 1);
+  assert.equal(p.facts[0].value, 201000);
+  assert.equal(p.comparisons[1].status, 'not_comparable');
+  assert.equal(p.comparisons[1].mode, 'peak'); assert.equal(p.comparisons[1].before, null);
+});
+
 test('publisher reconstructs the patch, creates only a demo draft PR and keeps write credentials out of artifacts', async t => {
   const { root, bundle } = await fixture(t);
   const dir = path.join(root, 'run');

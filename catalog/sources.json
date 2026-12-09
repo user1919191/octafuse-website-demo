@@ -9,6 +9,8 @@
       "fields": ["context_window", "max_tokens", "input_price", "output_price", "cache_read_price", "cache_write_price"],
       "model_aliases": {"deepseek-flash": "deepseek-v4.1-flash"},
       "unit_multipliers": {"K_tokens": 1000, "M_tokens": 1000000},
+      "allowed_modes": ["standard", "off-peak", "peak"],
+      "catalog_base_mode": "off-peak",
       "region": "global",
       "plan": "standard",
       "mode": "standard",

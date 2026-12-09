@@ -25,8 +25,17 @@ exact official model ID and amount. Preserve table columns, row labels and
 footnotes when interpreting values. Do not apply another model column's value.
 K=1000 / M=1000000 are allowed only when declared in source.unit_multipliers.
 
-Only extract standard current prices. Off-peak/peak tables can be recorded with
-the source mode, but include schedule limitations in unverified; downstream
+CRITICAL: excerpt must be ONE CONTIGUOUS EXACT SUBSTRING from the cited block.
+Never insert "...", paraphrase, change whitespace or join separated lines.
+It is enough to quote the exact relevant row; the validator checks model identity
+against the complete cited table block. For example, use exactly
+"CONTEXT LENGTH | 1M |" or "MAX OUTPUT | MAXIMUM: 384K |" when present.
+Use official_id `deepseek-flash` in model_id when that is the table heading;
+the script, not you, applies source.model_aliases to local catalog IDs.
+
+Only extract current prices. When source.allowed_modes includes off-peak/peak,
+preserve the exact schedule mode in dimensions.mode for each price; specifications
+use the source's standard mode. Include schedule limitations in unverified; downstream
 rules decide whether a data update is eligible. Do not conceal a price just
 because a downstream write might be blocked. Do not turn blank/N/A into zero,
 convert currencies, infer retirement from absence or invent missing fields.

@@ -143,7 +143,7 @@ export async function collect(root, mode, out, { debugReport = false } = {}) {
         page.blocks = documentBlocks(page.raw);
         assert(page.blocks.length >= 5, 'Insufficient document content');
       }
-      bundle.snapshots.push({ source_id: source.source_id, url: source.url, final_url: page.final_url, vendor: source.vendor, fields: source.fields, model_aliases: source.model_aliases ?? {}, unit_multipliers: source.unit_multipliers ?? {}, dimensions: { region: source.region, plan: source.plan, mode: source.mode }, raw: page.raw, body_hash: sha(page.raw), blocks: page.blocks, document_hash: sha(stable(page.blocks)), fetched_at: bundle.fetched_at });
+      bundle.snapshots.push({ source_id: source.source_id, url: source.url, final_url: page.final_url, vendor: source.vendor, fields: source.fields, model_aliases: source.model_aliases ?? {}, unit_multipliers: source.unit_multipliers ?? {}, allowed_modes: source.allowed_modes ?? [source.mode], catalog_base_mode: source.catalog_base_mode ?? source.mode, dimensions: { region: source.region, plan: source.plan, mode: source.mode }, raw: page.raw, body_hash: sha(page.raw), blocks: page.blocks, document_hash: sha(stable(page.blocks)), fetched_at: bundle.fetched_at });
     } catch (error) { bundle.issues.push({ source_id: source.source_id, reason: error.message }); }
   }
   assert(bundle.snapshots.length, `No usable evidence: ${JSON.stringify(bundle.issues)}`);
@@ -240,6 +240,7 @@ function evidenceCheck(root, bundle, policy) {
       const source = readJson(path.join(root, 'catalog/sources.json')).sources.find(x => x.source_id === s.source_id);
       assert(source && source.url === s.url && source.vendor === s.vendor && equal(source.fields, s.fields), 'Source configuration mismatch');
       assert(equal(source.model_aliases ?? {}, s.model_aliases ?? {}) && equal(source.unit_multipliers ?? {}, s.unit_multipliers ?? {}), 'Source identity/unit mapping mismatch');
+      assert(equal(source.allowed_modes ?? [source.mode], s.allowed_modes ?? [source.mode]) && (source.catalog_base_mode ?? source.mode) === s.catalog_base_mode, 'Source pricing-mode mapping mismatch');
       checkUrl(s.final_url, source.allowed_hosts);
       assert(equal(s.dimensions, { region: source.region, plan: source.plan, mode: source.mode }), 'Source dimension mismatch');
       assert(equal(documentBlocks(s.raw), s.blocks), 'Document does not match response');
@@ -266,22 +267,26 @@ export function plan(root, bundle, observations) {
       assert(source, 'Unknown evidence source');
       const block = source.blocks.find(b => b.id === obs.locator);
       assert(block && block.text.includes(obs.excerpt), 'Excerpt not found in evidence block');
-      assert(equal(source.dimensions, obs.dimensions), 'Unsupported source dimensions');
+      assert(source.dimensions.region === obs.dimensions.region && source.dimensions.plan === obs.dimensions.plan && (source.allowed_modes ?? [source.dimensions.mode]).includes(obs.dimensions.mode), 'Unsupported source dimensions');
       let op;
       if (obs.type === 'number') {
         const d = obs.data; exactKeys(d, ['model_id', 'field', 'currency', 'tier_upto', 'raw_decimal', 'unit']);
         assert(policy.numeric_fields.includes(d.field) && source.fields.includes(d.field), 'Field is not authorized by source and policy');
-        assert(block.text.includes(d.model_id) && new RegExp(`(?<![\\d.])${d.raw_decimal?.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\d.])`).test(block.text), 'Number/model identity not supported by cited block');
-        const localId = source.model_aliases?.[d.model_id] ?? d.model_id;
+        const officialId = source.model_aliases?.[d.model_id] ? d.model_id : Object.entries(source.model_aliases ?? {}).find(([, local]) => local === d.model_id)?.[0] ?? d.model_id;
+        assert(block.text.includes(officialId) && new RegExp(`(?<![\\d.])${d.raw_decimal?.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\d.])`).test(block.text), 'Number/model identity not supported by cited block');
+        const localId = source.model_aliases?.[officialId] ?? d.model_id;
         const found = policy.allowed_model_files.flatMap(file => parsed[file].map((row, i) => ({ file, row, i }))).filter(x => x.row.id === localId);
         assert(found.length === 1 && found[0].row.vendor === source.vendor, 'Ambiguous/unknown model identity');
         const { row, file, i } = found[0]; let targetPath;
         if (['K_tokens', 'M_tokens'].includes(d.unit)) assert(source.unit_multipliers?.[d.unit] === (d.unit === 'K_tokens' ? 1000 : 1000000), 'Unit multiplier not declared by approved source');
         const value = decimalNormalize(d.raw_decimal, d.unit, d.field, d.currency);
-        facts.push({ identity: localId, official_id: d.model_id, field: d.field, currency: d.currency, tier_upto: d.tier_upto, raw_decimal: d.raw_decimal, raw_unit: d.unit, value, normalized_unit: ['context_window', 'max_tokens'].includes(d.field) ? 'tokens' : `${d.currency?.toUpperCase()}/1M_tokens`, evidence: { source_id: obs.source_id, locator: obs.locator, excerpt: obs.excerpt } });
+        facts.push({ identity: localId, official_id: officialId, field: d.field, mode: obs.dimensions.mode, currency: d.currency, tier_upto: d.tier_upto, raw_decimal: d.raw_decimal, raw_unit: d.unit, value, normalized_unit: ['context_window', 'max_tokens'].includes(d.field) ? 'tokens' : `${d.currency?.toUpperCase()}/1M_tokens`, evidence: { source_id: obs.source_id, locator: obs.locator, excerpt: obs.excerpt } });
         const preliminary = ['context_window', 'max_tokens'].includes(d.field) ? row[d.field] : row.pricing?.[d.currency]?.tiers?.find(t => t.upto === d.tier_upto)?.[d.field];
-        comparison = { identity: localId, official_id: d.model_id, field: d.field, currency: d.currency, tier_upto: d.tier_upto, before: preliminary ?? null, after: value, status: preliminary === value ? 'unchanged' : 'changed' };
+        comparison = { identity: localId, official_id: officialId, field: d.field, mode: obs.dimensions.mode, currency: d.currency, tier_upto: d.tier_upto, before: preliminary ?? null, after: value, status: preliminary === value ? 'unchanged' : 'changed' };
         comparisons.push(comparison);
+        if (!['context_window', 'max_tokens'].includes(d.field) && obs.dimensions.mode !== (source.catalog_base_mode ?? source.dimensions.mode)) {
+          comparison.before = null; comparison.status = 'not_comparable'; comparison.reason = 'Schedule-mode price retained as a fact; compare full schedule/calendar semantics with a dedicated adapter'; continue;
+        }
         if (typeof preliminary === 'number' && preliminary === value) continue;
         if (['context_window', 'max_tokens'].includes(d.field)) targetPath = [i, d.field];
         else {
@@ -417,6 +422,6 @@ export function report(proposal) {
 
 export function debugReport(proposal) {
   const clean = v => String(v ?? '—').replace(/[\r\n|<>@]/g, ' ').slice(0, 500);
-  const comparison = (proposal.comparisons ?? []).map(c => `| ${clean(c.identity)} | ${clean(c.currency ? c.currency + '.' + c.field : c.field)} | ${clean(c.before)} | ${clean(c.after)} | ${clean(c.status)} | ${clean(c.reason ?? '')} |`).join('\n');
+  const comparison = (proposal.comparisons ?? []).map(c => `| ${clean(c.identity)} | ${clean((c.currency ? c.currency + '.' + c.field : c.field) + (c.mode ? ' [' + c.mode + ']' : ''))} | ${clean(c.before)} | ${clean(c.after)} | ${clean(c.status)} | ${clean(c.reason ?? '')} |`).join('\n');
   return report(proposal) + `\n## Debug run\n\n${proposal.run_url ? `[Open this Actions run and its artifacts](${proposal.run_url})` : 'Local debug run'}\n\n${proposal.operations.length ? `${proposal.operations.length} eligible catalog operations accompany this report.` : 'Report-only PR: zero eligible catalog operations. Catalog data is unchanged.'}\n\n## Normalized facts and comparison\n\nFacts: ${proposal.facts.length}; comparisons: ${(proposal.comparisons ?? []).length}; blocked: ${proposal.blocked.length}.\n\n| Model | Field | Catalog before | Official normalized | Decision | Reason |\n| --- | --- | --- | --- | --- | --- |\n${comparison || '| — | — | — | — | No comparable facts | See unverified entries |'}\n\n## Inspect each stage\n\nDownload the run artifacts and open these paths:\n\n1. catalog-evidence: debug/01-evidence/*/response.html, metadata.json, blocks.json, evidence.md.\n2. catalog-observations: debug/02-agent/system-prompt.md, user-input.json, request.json, response-content.json, response-meta.json. Authorization and hidden reasoning are excluded.\n3. catalog-validation: debug/03-parse/observations.json, facts.json, comparison.json, issues.json.\n4. catalog-validation: debug/04-diff/catalog.patch plus before/after files; debug/05-validation/ checks.\n5. catalog-publish-result: actual PR URL and head SHA.\n\nThis report describes this run only. A source fetch, LLM extraction, data validation, PR CI and external deployment have separate outcomes.\n`;
 }
