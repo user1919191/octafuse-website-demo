@@ -1,0 +1,102 @@
+---
+title: "快速开始"
+description: "5 分钟在本地启动 OctaFuse Gateway，完成第一个模型接入并用用户密钥跑通首次调用。"
+gatewayRef: v2.22.0
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+本指南帮你在本地完成一次 **客户端 → 网关（Proxy）→ 上游模型 → 请求日志与扣费** 的完整闭环。
+
+## 1. 启动网关
+
+<Tabs>
+<TabItem label="Docker Compose（一键体验，含 Postgres）">
+
+提前安装 Docker 与 Docker Compose（v2.20+）：
+
+```bash
+git clone --branch v2.22.0 --depth 1 https://github.com/OctaFuse/octafuse-gateway.git
+cd octafuse-gateway
+docker compose -f docker/compose/quickstart.yml up --build
+```
+
+启动后服务地址如下：
+
+- **Proxy 推理入口**：`http://localhost:8787`（健康检查 `GET /health`）
+- **Admin 管理后台**：`http://localhost:8789`（本地默认账号 `admin` / `changeme`）
+
+</TabItem>
+<TabItem label="Cloudflare 本地开发（Node.js 20+ + 本地 D1）">
+
+提前安装 Node.js 20+ 与 npm，在仓库根目录初始化并打开两个终端：
+
+```bash
+git clone --branch v2.22.0 --depth 1 https://github.com/OctaFuse/octafuse-gateway.git
+cd octafuse-gateway
+npm ci
+npm run db:migrate
+```
+
+终端 1 启动 Proxy（`:8787`）：
+
+```bash
+npm run dev:proxy
+```
+
+终端 2 启动 Admin（`:8789`，首次运行会自动生成 `packages/admin/.dev.vars`，默认账号 `admin` / `admin`）：
+
+```bash
+npm run dev:admin
+```
+
+</TabItem>
+</Tabs>
+
+> [!CAUTION]
+> 以上默认密码仅用于本地验证。生产部署请按 [Docker 自托管部署](/zh/docs/deploy/docker/) 或 [Cloudflare 部署](/zh/docs/deploy/cloudflare/) 修改管理员强密码并启用 HTTPS。
+
+## 2. 配置一个模型
+
+打开管理后台并登录后，按以下 5 步完成最小可用配置：
+
+1. **导入供应商（Providers）**：进入「供应商 → 导入」，选择一个你已持有密钥的官方或兼容供应商模板，填入上游 API Key 并保存（自定义渠道也可手动新建）。
+   - 管理后台默认从 `https://octafuse.dev` 读取目录；内网无法访问公网时，请参见 [Docker 部署中的目录镜像配置](/zh/docs/deploy/docker/#5-导入目录与内网部署)。
+2. **导入模型（Models）**：进入「模型 → 导入」，选择该供应商支持调用的模型（例如 `deepseek-v4.1-flash`、`gpt-6.2-sol` 等）。导入仅创建模型目录记录，**不会自动创建路由**。
+3. **添加路由（Routes）**：进入「路由 → 添加路由」，关联刚才导入的供应商与模型，确认客户端请求入口（例如 OpenAI `/v1/chat/completions`）、协议适配器与上游实际模型 ID。初次测试保留默认的 `default` 路由组即可。
+4. **调试台直连测试（Playground）**：打开「调试台」，选择刚配置的路由发送一句测试提问，确认上游地址、密钥与模型名称完全通畅。
+5. **创建用户与 API 密钥（Users & API Keys）**：在「用户」中新建一个用户并设置[周期额度或永久额度](/zh/docs/guides/billing/)，随后为该用户签发一条 `sk-...` 用户密钥。
+
+## 3. 发送第一次真实请求
+
+将下面的密钥与模型 ID 替换为你在后台创建的值，向 Proxy 发送请求：
+
+```bash
+curl -sS http://localhost:8787/v1/chat/completions \
+  -H 'Authorization: Bearer sk-your-api-key' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "model": "your-route-model",
+    "messages": [{"role": "user", "content": "Hello OctaFuse"}]
+  }'
+```
+
+## 4. 确认整条链路
+
+1. **客户端收到响应**：确认返回了正常的模型输出，而非 `401`（密钥无效）或 `404`（未匹配路由/请求入口）。
+2. **查看请求日志（Request Logs）**：在管理后台打开[请求日志](/zh/docs/guides/request-logs/)，确认记录了实际命中供应商、供应商类型快照（`provider_kind`）、耗时拆解以及目录价 / 成本价 / 用户扣费三账本明细（调试台直连测试不写入用户请求日志）。
+3. **核对剩余额度**：使用同一用户密钥查询自身余额与周期预算：
+
+```bash
+curl -sS http://localhost:8787/v1/me \
+  -H 'Authorization: Bearer sk-your-api-key'
+```
+
+也可以使用后台[模拟器](/zh/docs/features/simulator/)在浏览器内复现完整的鉴权、选路、故障转移与扣费链路。
+
+## 下一步
+
+- [接入 SDK 与 IDE 客户端](/zh/docs/guides/clients/)：OpenAI / Anthropic SDK、Cursor、Claude Code 配置模板
+- [生产部署选择](/zh/docs/deploy/overview/)：切换到生产级 Docker（Postgres / MySQL）或 Cloudflare Workers + D1
+- [支持能力与边界](/zh/docs/capabilities/)：查看多模态、Agent REST 工具、MCP 与 RBAC 覆盖范围
+- 完整底层命令参考见 [GitHub quickstart.md](https://github.com/OctaFuse/octafuse-gateway/blob/v2.22.0/docs/users/quickstart.md)

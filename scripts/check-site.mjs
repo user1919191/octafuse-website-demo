@@ -1,0 +1,104 @@
+#!/usr/bin/env node
+/** Validate the actual build: routes, fragments, assets, language pairs and public catalog contracts. */
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const root = process.cwd();
+const dist = join(root, 'dist');
+const errors = [];
+const reviewed = [];
+const read = (path) => readFileSync(path, 'utf8');
+function files(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => entry.isDirectory() ? files(join(dir, entry.name)) : [join(dir, entry.name)]);
+}
+function decode(value) {
+  return value.replaceAll('&amp;', '&').replaceAll('&quot;', '"').replaceAll('&#39;', "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)));
+}
+function target(pathname) {
+  const path = decodeURIComponent(pathname);
+  if (path === '/') return join(dist, 'zh/index.html');
+  const direct = join(dist, path);
+  if (existsSync(direct) && !path.endsWith('/')) {
+    // A directory without a trailing slash is resolved below.
+    try { readFileSync(direct); return direct; } catch { /* directory */ }
+  }
+  return join(direct, 'index.html');
+}
+if (!existsSync(dist)) throw new Error('Run npm run build before checking the site.');
+const htmlFiles = files(dist).filter((path) => path.endsWith('.html') && !path.includes('/pagefind/'));
+for (const path of htmlFiles) {
+  const html = read(path);
+  const route = '/' + path.slice(dist.length + 1).replace(/index\.html$/, '');
+  if (path.endsWith('/404.html')) continue;
+  const h1 = [...html.matchAll(/<h1(?:\s|>)/g)].length;
+  if (h1 !== 1 && !(route === '/' && html.includes('http-equiv="refresh"'))) errors.push(`${route}: expected one h1, found ${h1}`);
+  if (html.includes('This content is not available in your language yet')) errors.push(`${route}: locale fallback`);
+  let links = 0;
+  let images = 0;
+  for (const match of html.matchAll(/\s(href|src)="([^"]*)"/g)) {
+    const [, attr, raw] = match;
+    const value = decode(raw);
+    if (!value || /^(data:|mailto:|tel:|javascript:)/.test(value)) continue;
+    const url = new URL(value, 'https://octafuse.dev' + route);
+    if (url.origin !== 'https://octafuse.dev') continue;
+    const destination = target(url.pathname);
+    if (!existsSync(destination)) { errors.push(`${route}: missing ${attr} ${value}`); continue; }
+    if (attr === 'src') images++; else links++;
+    if (url.hash && destination.endsWith('.html')) {
+      const id = decodeURIComponent(url.hash.slice(1));
+      if (id && ![...read(destination).matchAll(/\sid="([^"]*)"/g)].some((x) => decode(x[1]) === id)) errors.push(`${route}: missing fragment ${value}`);
+    }
+  }
+  reviewed.push({ path: route, h1, links, images });
+}
+const docs = join(root, 'src/content/docs');
+const pairs = files(join(docs, 'zh')).filter((x) => x.endsWith('.mdx')).map((x) => x.slice(join(docs, 'zh').length));
+const en = new Set(files(join(docs, 'en')).filter((x) => x.endsWith('.mdx')).map((x) => x.slice(join(docs, 'en').length)));
+for (const path of pairs) {
+  if (!en.delete(path)) errors.push(`Missing English page: ${path}`);
+  if (path.startsWith('/docs/') && path !== '/docs/github-reference.mdx') {
+    for (const lang of ['zh', 'en']) {
+      const body = read(join(docs, lang, path));
+      if (!body.includes('gatewayRef: ' + JSON.parse(read(join(root, 'sync/manifest.json'))).ref)) errors.push(`Review source version missing: ${lang}${path}`);
+    }
+  }
+}
+for (const path of en) errors.push(`Missing Chinese page: ${path}`);
+const modelTemplateDir = join(root, 'catalog/models');
+const modelTemplateIds = readdirSync(modelTemplateDir)
+  .filter((file) => file.endsWith('.json'))
+  .sort()
+  .flatMap((file) => JSON.parse(read(join(modelTemplateDir, file))).map((row) => row.id));
+const providerTemplates = JSON.parse(read(join(root, 'catalog/providers.json')));
+const vendorKeys = new Set(JSON.parse(read(join(root, 'catalog/vendors.json'))).map((row) => row.key));
+const modelKinds = new Set(['llm', 'image', 'asr', 'tts', 'embedding']);
+const expected = {
+  models: { count: modelTemplateIds.length, ids: modelTemplateIds, key: (item) => item.id },
+  providers: { count: providerTemplates.length, ids: providerTemplates.map((row) => row.name.trim()), key: (item) => item.name },
+};
+for (const name of ['models', 'providers']) {
+  const aliases = {};
+  for (const alias of [`api/catalog/${name}`, `catalog/${name}.json`]) {
+    if (!existsSync(join(dist, alias))) { errors.push(`Missing public JSON alias: ${alias}`); continue; }
+    aliases[alias] = JSON.parse(read(join(dist, alias)));
+  }
+  const [first, ...rest] = Object.values(aliases);
+  for (const other of rest) if (JSON.stringify(other) !== JSON.stringify(first)) errors.push(`Catalog aliases differ: ${name}`);
+  if (!first) continue;
+  const want = expected[name];
+  if (first.catalog !== name) errors.push(`Catalog envelope name mismatch: ${name}`);
+  if (first.count !== first.items.length || first.count !== want.count) errors.push(`Catalog count mismatch: ${name} (${first.count}/${first.items.length}, templates ${want.count})`);
+  if (JSON.stringify(first.items.map(want.key)) !== JSON.stringify(want.ids)) errors.push(`Catalog items differ from catalog/ templates: ${name}`);
+  if (name === 'models') for (const item of first.items) {
+    if (!modelKinds.has(item.kind)) errors.push(`Unknown model kind: ${item.id}`);
+    if (!vendorKeys.has(item.vendor)) errors.push(`Model vendor missing from catalog/vendors.json: ${item.id} (${item.vendor})`);
+  }
+  if (name === 'providers') for (const item of first.items) {
+    if (Object.keys(item.endpoints).some((protocol) => !item.protocols.includes(protocol))) errors.push(`Omitted provider protocol: ${item.name}`);
+  }
+}
+const report = { pages: reviewed.length, languagePairs: pairs.length, errors, reviewed };
+const output = process.argv.indexOf('--report');
+if (output >= 0) writeFileSync(resolve(process.argv[output + 1]), JSON.stringify(report, null, 2) + '\n');
+if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
+console.log(`Verified ${reviewed.length} HTML pages, ${pairs.length} language pairs, internal links/fragments/assets and 4 catalog JSON aliases.`);

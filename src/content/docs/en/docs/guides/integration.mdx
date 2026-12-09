@@ -1,0 +1,35 @@
+---
+title: "System integration"
+description: "Provision users, keys and wallet credit through server-side Admin APIs while clients call Proxy."
+gatewayRef: v2.22.0
+---
+
+Separate two paths: applications call **Proxy** with user credentials; a trusted business backend calls **Admin APIs** with named integration keys to maintain users, keys, quotas and configuration.
+
+## URLs and credentials
+
+| Conventional variable | Purpose |
+|---|---|
+| `GATEWAY_URL` | Proxy root URL for model and tool requests |
+| `GATEWAY_MASTER_URL` | Admin root URL, with management calls under `/api/admin/*` |
+| `GATEWAY_MASTER_KEY` | A named Admin integration key; the historical variable name does not require the old shared Master Key |
+
+Have the environment super administrator or a built-in `administrator` account create least-privilege keys under **System → Integration Keys** (`/api/admin/rbac/*` and `/api/admin/integration-keys/*` require a browser Admin session and reject Integration Keys). Keep them on trusted servers, not in browser apps or ordinary inference SDK credentials.
+
+Permissions follow sidebar modules in read (`*.read`) and write (`*.write`) tiers, with independent module secret-read permissions (`providers.secrets.read`, `rest.secrets.read`, `mcp.secrets.read`, `config.secrets.read`). User API keys return plaintext under `user_keys.read`, while Playground and Simulator use `routes.write`. Migration `0039` automatically upgrades legacy `oauth.*`, `maintenance.*`, and `analytics.read` key scopes to the current permission codes; see [Roles, Accounts & RBAC](/en/docs/guides/rbac/).
+
+## Typical provisioning flow
+
+1. Resolve a gateway user idempotently from external system and user identifiers after business signup.
+2. Set a periodic plan or add permanent wallet credit, using a unique reference for each credit operation.
+3. Issue a user key and deliver it according to your trust boundary, or retain it server-side.
+4. Send application calls to Proxy; read usage and audit through management interfaces.
+5. Configure optional model/group discounts consistently with the global factor composition mode.
+
+See [Models](/en/docs/guides/models/) for the distinction between public discovery, user model lists and website presets. MCP sign-in requires an additional [authorization-server integration](/en/docs/guides/oauth/).
+
+## Existing integrations
+
+After confirming named integration keys have replaced `legacy-master`, rotate or revoke the legacy key under your migration plan. Use wallet credit for purchases rather than incrementing a periodic budget cap.
+
+See the [integration reference](https://github.com/OctaFuse/octafuse-gateway/blob/v2.22.0/docs/developers/integration.md) and [Admin API](https://github.com/OctaFuse/octafuse-gateway/blob/v2.22.0/docs/developers/api/admin.md) for fields and idempotency.

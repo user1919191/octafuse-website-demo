@@ -1,0 +1,102 @@
+---
+title: "升级与数据库迁移"
+description: "按目标版本执行数据库备份、SQL 迁移与镜像 / Worker 升级，包含 Docker 与 Cloudflare 一键升级命令与历史版本要点。"
+gatewayRef: v2.22.0
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+升级前请先确认当前版本与目标版本；跨多个小版本升级时，迁移工具会按编号依次执行所有尚未应用的 SQL（但版本间的兼容性边界仍须提前核对）。
+
+## 1. 标准升级流程与命令
+
+通用升级顺序：**备份数据库 →（按需）开启[维护模式](/zh/docs/deploy/maintenance/) → 执行数据库迁移 → 滚动更新同版本 Proxy 与 Admin → 验收后关闭维护**。
+
+<Tabs>
+<TabItem label="Docker GHCR 预构建镜像">
+
+修改 `.env` 中的 `GATEWAY_PROXY_IMAGE`、`GATEWAY_ADMIN_IMAGE` 与 `GATEWAY_MIGRATE_IMAGE` 标签为目标版本（例如 `:v2.22.0`）后依次执行：
+
+```bash
+# 1. 拉取目标版本三镜像
+docker compose --env-file docker/deploy/.env.gateway -f docker/examples/gateway.compose.yml pull
+
+# 2. 先执行数据库迁移
+docker compose --env-file docker/deploy/.env.gateway -f docker/examples/gateway.compose.yml --profile migrate run --rm migrate
+
+# 3. 更新并重启 Proxy 与 Admin
+docker compose --env-file docker/deploy/.env.gateway -f docker/examples/gateway.compose.yml up -d
+```
+
+若启用了 `AUTO_MIGRATE=1`，可在 `pull` 后直接 `up -d`；涉及重度变更的窗口仍建议先用独立 `migrate` 任务完成迁移并抽检后再切流量。
+
+</TabItem>
+<TabItem label="Docker Compose 本地源码构建">
+
+```bash
+git fetch --tags
+git checkout v2.22.0
+
+# Postgres：
+docker compose -f docker/compose/node-pg.yml --profile migrate run --rm migrate
+docker compose -f docker/compose/node-pg.yml up -d --build gateway-proxy gateway-admin
+
+# MySQL 8.4 将文件名替换为 docker/compose/node-mysql.yml
+```
+
+</TabItem>
+<TabItem label="Cloudflare Workers + D1">
+
+```bash
+git fetch --tags
+git checkout v2.22.0
+npm ci
+
+# 先执行远程 D1 迁移，再部署同版本 Proxy 与 Admin Worker
+npm run deploy:cloudflare -- production --migrate
+```
+
+如使用 Cloudflare Git 自动部署（Workers Builds），须在本地先跑通迁移：
+
+```bash
+npx dotenv -e ./cloudflare-worker/production.env -- npm run db:migrate:remote
+```
+
+</TabItem>
+</Tabs>
+
+## 2. 近期版本迁移入口
+
+### 2.22.0（需先依次执行迁移 0039 和 0040）
+
+- **必做迁移**：[`0039` 管理后台 RBAC 角色、账号与权限审计](https://github.com/OctaFuse/octafuse-gateway/blob/v2.22.0/docs/operators/migrations/0039-admin-rbac.md)、[`0040` 请求日志供应商类型快照与查询解耦](https://github.com/OctaFuse/octafuse-gateway/blob/v2.22.0/docs/operators/migrations/0040-request-log-provider-kind.md)。
+- **会话与权限码兼容**：既有环境变量控制台会话（`admin_user_id IS NULL`）升级后继续有效；存量集成密钥中的 `oauth.consent` / `oauth.write`、`oauth.read`、`maintenance.read`、`maintenance.write`、`analytics.read` 会在 `0039` 自动改写为新权限码，`playground.execute` 不再生效，需要时请改授 `routes.write`。
+- **四项独立明文权限与维护收口**：`providers.secrets.read`、`rest.secrets.read`、`mcp.secrets.read`、`config.secrets.read` 相互独立并仅依赖所属模块读权限；系统维护并入「系统配置」，复用 `config.read` / `config.write`。
+- **升级后验收**：检查环境超管登录、[角色与 RBAC 权限矩阵](/zh/docs/guides/rbac/)、请求日志与分析页定时刷新，以及供应商/模型导入目录（按 `USD_TO_CNY_RATE` 自动汇率换算）。详见 [v2.22.0 发布说明](https://github.com/OctaFuse/octafuse-gateway/releases/tag/v2.22.0)。
+
+### 2.21.0（迁移 0037 和 0038）
+
+- [`0037` OAuth 机密客户端与手工客户端](https://github.com/OctaFuse/octafuse-gateway/blob/v2.22.0/docs/operators/migrations/0037-oauth-client-credentials.md)、[`0038` 供应商默认请求参数](https://github.com/OctaFuse/octafuse-gateway/blob/v2.22.0/docs/operators/migrations/0038-provider-custom-params.md)（只新增可空列；必须先于新版 Proxy / Admin 执行）。
+- 管理后台默认从 `https://octafuse.dev` 读取目录，内网环境升级前须为 Admin 配置 `CATALOG_BASE_URL`；新增进程内登录失败锁定（5 次失败冷却 30 分钟）。详见 [v2.21.0 发布说明](https://github.com/OctaFuse/octafuse-gateway/releases/tag/v2.21.0)。
+
+### 2.20.0（迁移 0036）
+
+- [`0036` 内置 OAuth 授权服务器](https://github.com/OctaFuse/octafuse-gateway/blob/v2.22.0/docs/operators/migrations/0036-oauth-authorization-server.md)（即使暂不启用内置 OAuth 也须先跑结构迁移）。
+- 新增可选环境变量 `MCP_OAUTH_ISSUER`、`MCP_OAUTH_CONSENT_URL` 与 Admin `GATEWAY_PROXY_URL`；「调用记录」并入「请求日志」。详见 [v2.20.0 发布说明](https://github.com/OctaFuse/octafuse-gateway/releases/tag/v2.20.0)。
+
+### 2.19.0（无新 SQL 迁移）
+
+- 无新增数据库迁移，直接滚动更新同版本 Proxy 与 Admin；维护模式并入系统配置，「集成密钥」归入系统分组。详见 [v2.19.0 发布说明](https://github.com/OctaFuse/octafuse-gateway/releases/tag/v2.19.0)。
+
+### 2.18.0（迁移 0034 和 0035）
+
+- [`0034` 粘性绑定](https://github.com/OctaFuse/octafuse-gateway/blob/v2.22.0/docs/operators/migrations/0034-sticky-binding-affinity-key.md)、[`0035` OAuth 访问令牌](https://github.com/OctaFuse/octafuse-gateway/blob/v2.22.0/docs/operators/migrations/0035-oauth-access-tokens.md)。更早版本完整 SQL 索引见 [迁移与切换索引](https://github.com/OctaFuse/octafuse-gateway/blob/v2.22.0/docs/operators/README.md)。
+
+## 3. 升级后检查清单
+
+- `GET /health` 返回 200，既有客户端协议、模型 ID、路由组与用户 Key 调用正常。
+- 管理员登录、目录导入/同步及原有供应商密钥、自定义价格均未受影响。
+- 计费三账本、故障转移、MCP/工具调用及定时分析查询符合预期。
+- 如做了跨库迁移或恢复快照，确认系统配置中的维护开关处于关闭状态。
+
+版本演进摘要也可对照[版本动态](/zh/updates/)。

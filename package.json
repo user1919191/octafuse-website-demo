@@ -1,0 +1,30 @@
+{
+	"name": "octafuse-website",
+	"type": "module",
+	"version": "0.1.0",
+	"private": true,
+	"description": "OctaFuse official site and documentation (Astro + Starlight)",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/OctaFuse/octafuse-website.git"
+	},
+	"engines": {
+		"node": ">=22"
+	},
+	"scripts": {
+		"dev": "astro dev",
+		"start": "astro dev",
+		"build": "astro build",
+		"preview": "astro preview",
+		"astro": "astro",
+		"sync:gateway": "node scripts/sync-from-gateway.mjs",
+		"sync:gateway:check": "node scripts/sync-from-gateway.mjs --dry-run",
+		"check:site": "node scripts/check-site.mjs"
+	},
+	"dependencies": {
+		"@astrojs/starlight": "^0.39.2",
+		"@lobehub/icons-static-svg": "1.94.0",
+		"astro": "^6.3.1",
+		"sharp": "^0.34.5"
+	}
+}

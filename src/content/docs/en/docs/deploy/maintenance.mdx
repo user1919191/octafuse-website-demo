@@ -1,0 +1,28 @@
+---
+title: "Maintenance Mode"
+description: "Pause new inference and tool traffic with 503 maintenance responses while keeping /health checks alive and optionally freezing Admin writes."
+gatewayRef: v2.22.0
+---
+
+Maintenance Mode lives under **System Config → Maintenance Mode** (governed by `config.read` / `config.write`). It protects consistency during database migrations or cutovers, though **it does not execute migrations for you**.
+
+## Behavior While Enabled
+
+| Traffic / Action | Behavior During Maintenance |
+|---|---|
+| New LLM, image, audio, REST tool, MCP & realtime requests | Rejected with `503` and maintenance notice before auth; **does not write logs, deduct quotas, or count against RPM** |
+| Health & read-only endpoints | `/health` stays `200` (with maintenance status); `GET /v1/models`, `GET /v1/me`, and `GET /catalog/models` remain readable |
+| In-flight streaming calls | Allowed to finish and billed normally |
+| Admin writes | Optionally frozen (on by default); turning maintenance off and allowlisted emergency endpoints remain open |
+
+## Maintenance Window Procedure
+
+1. Enter an estimated duration in positive minutes (advisory only—maintenance does not auto-expire) plus bilingual messages, and preview the notice.
+2. Enable maintenance and confirm the banner appears in Admin; allow in-flight requests to drain across instances (short config-cache delay applies).
+3. Run your database backup, SQL migrations, and service rollout.
+4. Disable Maintenance Mode on the live environment and send one real verification call.
+
+> [!NOTE]
+> Proxy fails open if maintenance config cannot be read. Always inspect maintenance state after cloning or restoring a database snapshot.
+
+Allowlist details: [maintenance-mode.md](https://github.com/OctaFuse/octafuse-gateway/blob/v2.22.0/docs/operators/maintenance-mode.md).

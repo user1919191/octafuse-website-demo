@@ -1,0 +1,35 @@
+---
+title: "Usage and reliability"
+description: "Compare costs, cache behavior, latency and failures by model, provider or user, then inspect individual requests."
+gatewayRef: v2.22.0
+---
+
+**Analytics** aggregates real gateway calls. Check the time window, business timezone and currency before comparing volume, usage, user charges and supplier cost.
+
+| View | Useful question |
+|---|---|
+| Model usage | Which models account for most usage and cost? |
+| Provider usage | Which upstreams receive traffic and incur costs? |
+| User usage | Which members or customers consume quota? |
+| Reliability | Where are failures, first-token delays and upstream waits concentrated? |
+
+## Start with the dashboard
+
+The dashboard on the Admin home page answers "is everything normal right now": cost relationships, P95 first-response and request latency, failovers, unhealthy providers and the error mix sit on one page and can be compared with the previous period of equal length. Live throughput shows RPM and TPM for the last 60 seconds. Turn on auto refresh (off by default, 10 seconds to 5 minutes) when you need to watch changes. Clicking a metric opens the matching logs or analytics with the same time range.
+
+![Admin live Dashboard showing traffic, success rate, P95 latency, cost efficiency, and error breakdown](/screenshots/v2-20-0-dashboard.webp)
+
+## From a trend to a request
+
+1. Choose time and dimensions; distinguish missing samples from zero values.
+2. Compare success, first-token timing, upstream latency and cache metrics rather than final success alone.
+3. Open [request logs](/en/docs/guides/request-logs/) for the affected model, provider or user and inspect attempt failures.
+4. Decide whether to change priorities, weights, Sticky, fallback accounts or user quotas.
+
+The time range is restored from the page address, so a view can be revisited or shared. Drilling from usage into logs keeps your filters, and historical activity locates logs by request ID. All four Analytics views (Model usage, Provider usage, User usage, and Reliability) also include manual refresh and auto-refresh controls (off, or 10 seconds to 5 minutes), and retain historical provider-kind snapshots (`provider_kind`) even after a provider is deleted.
+
+![Model usage and costs](/screenshots/v2-13-0-model-usage.webp)
+
+Direct Playground probes do not write user request logs or enter this user usage data. Use request snapshots and account audit for precise reconciliation.
+
+[Routing](/en/docs/guides/routing/) · [Request flows](/en/docs/guides/request-logs/) · [Billing](/en/docs/guides/billing/)
