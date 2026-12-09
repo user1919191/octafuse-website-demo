@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "mode": "replay",
+  "observations": [
+    {
+      "type": "number", "source_id": "demo-fixture", "locator": "block-0",
+      "excerpt": "claude-haiku-4.5 context_window = 201000 tokens",
+      "dimensions": {"region": "global", "plan": "standard", "mode": "standard"},
+      "data": {"model_id": "claude-haiku-4.5", "field": "context_window", "raw_decimal": "201000", "unit": "tokens"}
+    },
+    {
+      "type": "new_model", "source_id": "demo-fixture", "locator": "block-1",
+      "excerpt": "New model demo-catalog-watch-model, vendor anthropic",
+      "dimensions": {"region": "global", "plan": "standard", "mode": "standard"},
+      "data": {
+        "id": "demo-catalog-watch-model", "display_name": "DEMO Catalog Watch Model",
+        "description": "Demo fixture model; not an official Anthropic model.",
+        "i18n": {"en": "Demo fixture model; not an official Anthropic model.", "zh": "演示模型，非官方模型。", "ja": "デモモデル。公式モデルではありません。", "ko": "데모 모델이며 공식 모델이 아닙니다。"},
+        "vendor": "anthropic", "context_window": 128000, "max_tokens": 8000,
+        "pricing": {"usd": {"tiers": [{"upto": null, "input_price": 0.003, "output_price": 0.009}]}},
+        "modalities": {"input": ["text"], "output": ["text"]}
+      }
+    },
+    {
+      "type": "new_provider", "source_id": "demo-fixture", "locator": "block-2",
+      "excerpt": "New Provider DEMO Catalog Watch Provider, vendor_key anthropic",
+      "dimensions": {"region": "global", "plan": "standard", "mode": "standard"},
+      "data": {
+        "name": "DEMO Catalog Watch Provider", "vendor_key": "anthropic",
+        "endpoints": {"openai": {"base": "https://api.example.com/v1"}},
+        "description": "Demo fixture provider; not a real service.",
+        "catalog": {
+          "i18n": {
+            "zh": {"name": "DEMO Catalog Watch Provider", "description": "Demo fixture provider; not a real service."},
+            "en": {"name": "DEMO Catalog Watch Provider", "description": "Demo fixture provider; not a real service."},
+            "ja": {"name": "DEMO Catalog Watch Provider", "description": "Demo fixture provider; not a real service."},
+            "ko": {"name": "DEMO Catalog Watch Provider", "description": "Demo fixture provider; not a real service."}
+          },
+          "links": {"platform": "https://example.com/"}
+        }
+      }
+    }
+  ],
+  "unverified": ["deepseek-v4.1-flash: incomplete tier/cache/schedule evidence; no tier edit permitted"]
+}

@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "source_id": "demo-fixture",
+  "url": "fixture://catalog-watch-v1",
+  "vendor": "anthropic",
+  "fields": ["context_window", "input_price"],
+  "region": "global",
+  "plan": "standard",
+  "mode": "standard",
+  "blocks": [
+    {"id": "block-0", "text": "DEMO REPLAY ONLY. claude-haiku-4.5 context_window = 201000 tokens. This synthetic example is not an official specification."},
+    {"id": "block-1", "text": "DEMO REPLAY ONLY. New model demo-catalog-watch-model, vendor anthropic; text input and output; USD per 1M tokens: input 0.003, output 0.009; context 128000 tokens, max output 8000 tokens. display_name: DEMO Catalog Watch Model. description and en: Demo fixture model; not an official Anthropic model. zh: 演示模型，非官方模型。 ja: デモモデル。公式モデルではありません。 ko: 데모 모델이며 공식 모델이 아닙니다。"},
+    {"id": "block-2", "text": "DEMO REPLAY ONLY. New Provider DEMO Catalog Watch Provider, vendor_key anthropic; OpenAI base https://api.example.com/v1; platform https://example.com/; names in zh/en/ja/ko: DEMO Catalog Watch Provider. description and all localized descriptions: Demo fixture provider; not a real service."},
+    {"id": "block-3", "text": "DEMO REPLAY ONLY. Proposed new tier boundary for deepseek-v4.1-flash, but cache price and schedule evidence are incomplete. Report this as unverified; do not edit tiers."}
+  ]
+}

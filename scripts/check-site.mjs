@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const root = process.cwd();
+const siteOrigin = new URL(process.env.DEMO_SITE_URL || 'https://octafuse-website-demo.example.invalid').origin;
 const dist = join(root, 'dist');
 const errors = [];
 const reviewed = [];
@@ -25,11 +26,11 @@ function target(pathname) {
   return join(direct, 'index.html');
 }
 if (!existsSync(dist)) throw new Error('Run npm run build before checking the site.');
-const htmlFiles = files(dist).filter((path) => path.endsWith('.html') && !path.includes('/pagefind/'));
+const htmlFiles = files(dist).filter((path) => path.endsWith('.html') && !path.replaceAll('\\', '/').includes('/pagefind/'));
 for (const path of htmlFiles) {
   const html = read(path);
-  const route = '/' + path.slice(dist.length + 1).replace(/index\.html$/, '');
-  if (path.endsWith('/404.html')) continue;
+  const route = '/' + path.slice(dist.length + 1).replaceAll('\\', '/').replace(/index\.html$/, '');
+  if (path.replaceAll('\\', '/').endsWith('/404.html')) continue;
   const h1 = [...html.matchAll(/<h1(?:\s|>)/g)].length;
   if (h1 !== 1 && !(route === '/' && html.includes('http-equiv="refresh"'))) errors.push(`${route}: expected one h1, found ${h1}`);
   if (html.includes('This content is not available in your language yet')) errors.push(`${route}: locale fallback`);
@@ -39,8 +40,8 @@ for (const path of htmlFiles) {
     const [, attr, raw] = match;
     const value = decode(raw);
     if (!value || /^(data:|mailto:|tel:|javascript:)/.test(value)) continue;
-    const url = new URL(value, 'https://octafuse.dev' + route);
-    if (url.origin !== 'https://octafuse.dev') continue;
+    const url = new URL(value, siteOrigin + route);
+    if (url.origin !== siteOrigin) continue;
     const destination = target(url.pathname);
     if (!existsSync(destination)) { errors.push(`${route}: missing ${attr} ${value}`); continue; }
     if (attr === 'src') images++; else links++;

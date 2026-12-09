@@ -1,5 +1,15 @@
 # AGENTS.md
 
+## Demo isolation — overrides copied production references below
+
+This checkout is ONLY `user1919191/octafuse-website-demo`. Do not edit, clone,
+push, open PRs in, or deploy `OctaFuse/octafuse-website`, any sibling website
+checkout, or any Gateway repository. All catalog-watch code, data proposals,
+artifacts, CI and PR publication must stay in this demo repository. Run
+`npm run catalog-watch:test` and `npm run catalog-watch:validate` for this demo.
+The older production references below describe the copied site's background;
+they are not authorization to operate another repository or website.
+
 本文件给各类 coding agent。人类开发者读 [README.md](README.md)。
 
 OctaFuse 官网与文档站，[Astro](https://astro.build) + [Starlight](https://starlight.astro.build)。与 `octafuse-gateway` 是独立仓库，构建和发布互不影响。生产站点 `https://octafuse.dev`。

@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "repository": "user1919191/octafuse-website-demo",
+  "max_response_bytes": 2097152,
+  "timeout_ms": 20000,
+  "max_evidence_age_hours": 48,
+  "max_observations": 30,
+  "max_operations": 20,
+  "allowed_model_files": ["catalog/models/anthropic.json", "catalog/models/deepseek.json"],
+  "allowed_provider_names": ["Anthropic", "DeepSeek"],
+  "numeric_fields": ["context_window", "max_tokens", "input_price", "output_price", "cache_read_price", "cache_write_price"],
+  "live_structure_enabled": false,
+  "replay_structure_enabled": true,
+  "closed_pr_cooldown_days": 30
+}

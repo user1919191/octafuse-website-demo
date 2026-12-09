@@ -5,7 +5,7 @@ import { docsSidebar } from './src/config/sidebar.ts';
 
 // https://astro.build/config
 export default defineConfig({
-	site: 'https://octafuse.dev',
+	site: process.env.DEMO_SITE_URL || 'https://octafuse-website-demo.example.invalid',
 	// Keep extensionless catalog endpoints reachable in dev as well as on the static host.
 	trailingSlash: 'ignore',
 	integrations: [

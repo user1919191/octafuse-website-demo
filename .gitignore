@@ -22,3 +22,6 @@ pnpm-debug.log*
 
 # macOS-specific files
 .DS_Store
+
+# Isolated catalog-watch scratch, evidence and local cache
+.catalog-watch/

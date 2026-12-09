@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "sources": [
+    {
+      "source_id": "deepseek-pricing",
+      "vendor": "deepseek",
+      "url": "https://api-docs.deepseek.com/quick_start/pricing/",
+      "allowed_hosts": ["api-docs.deepseek.com"],
+      "fields": ["context_window", "max_tokens", "input_price", "output_price", "cache_read_price", "cache_write_price"],
+      "model_aliases": {"deepseek-flash": "deepseek-v4.1-flash"},
+      "unit_multipliers": {"K_tokens": 1000, "M_tokens": 1000000},
+      "region": "global",
+      "plan": "standard",
+      "mode": "standard",
+      "marker": "Models"
+    }
+  ]
+}

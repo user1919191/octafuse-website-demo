@@ -1,12 +1,12 @@
 {
-	"name": "octafuse-website",
+	"name": "octafuse-website-demo",
 	"type": "module",
 	"version": "0.1.0",
 	"private": true,
 	"description": "OctaFuse official site and documentation (Astro + Starlight)",
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/OctaFuse/octafuse-website.git"
+		"url": "https://github.com/user1919191/octafuse-website-demo.git"
 	},
 	"engines": {
 		"node": ">=22"
@@ -19,12 +19,22 @@
 		"astro": "astro",
 		"sync:gateway": "node scripts/sync-from-gateway.mjs",
 		"sync:gateway:check": "node scripts/sync-from-gateway.mjs --dry-run",
-		"check:site": "node scripts/check-site.mjs"
+		"check:site": "node scripts/check-site.mjs",
+		"catalog-watch:replay": "node scripts/catalog-watch/cli.mjs collect --mode replay && node scripts/catalog-watch/cli.mjs prepare",
+		"catalog-watch:test": "node --test scripts/catalog-watch/*.test.mjs",
+		"catalog-watch:validate": "node scripts/catalog-watch/cli.mjs validate-catalog",
+		"catalog-watch:smoke": "node scripts/catalog-watch/cli.mjs smoke",
+		"catalog-watch:demo": "node scripts/catalog-watch/demo.mjs",
+		"catalog-watch:extract": "node scripts/catalog-watch/deepseek.mjs"
 	},
 	"dependencies": {
 		"@astrojs/starlight": "^0.39.2",
 		"@lobehub/icons-static-svg": "1.94.0",
 		"astro": "^6.3.1",
 		"sharp": "^0.34.5"
+	},
+	"devDependencies": {
+		"ajv": "8.17.1",
+		"jsonc-parser": "3.3.1"
 	}
 }

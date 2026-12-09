@@ -1,0 +1,232 @@
+name: Demo Catalog Watch
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: replay uses declared synthetic fixtures; live fetches approved official sources
+        type: choice
+        options: [replay, live]
+        default: replay
+      use_agent:
+        description: Use DeepSeek with the Markdown instructions (requires DEEPSEEK_API_KEY); false is replay-only
+        type: boolean
+        default: false
+      debug:
+        description: Save every stage and include a debug report in the draft PR even if no data change qualifies
+        type: boolean
+        default: true
+      model:
+        description: Official DeepSeek model ID
+        type: string
+        default: deepseek-flash
+      create_pr:
+        description: Create a draft PR in THIS DEMO repository after validation
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  ASTRO_TELEMETRY_DISABLED: '1'
+
+concurrency:
+  group: catalog-demo-watch
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    if: github.repository == 'user1919191/octafuse-website-demo' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Collect evidence without write or inference credentials
+        env:
+          WATCH_MODE: ${{ inputs.mode }}
+          USE_AGENT: ${{ inputs.use_agent }}
+          DEBUG_REPORT: ${{ inputs.debug }}
+        run: |
+          if [ "$WATCH_MODE" = live ] && [ "$USE_AGENT" != true ]; then
+            echo 'Live mode requires the real extractor Agent.' >&2
+            exit 1
+          fi
+          node scripts/catalog-watch/cli.mjs collect --mode "$WATCH_MODE" --debug-report "$DEBUG_REPORT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: catalog-evidence
+          path: |
+            .catalog-watch/run/bundle.json
+            .catalog-watch/run/evidence.md
+            .catalog-watch/run/debug/01-evidence/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  extract:
+    needs: collect
+    if: inputs.use_agent
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: catalog-evidence
+          path: .catalog-watch/run
+      - name: DeepSeek reads evidence and extracts JSON
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          DEEPSEEK_MODEL: ${{ inputs.model }}
+        run: node scripts/catalog-watch/deepseek.mjs
+      - name: Preserve actual model inputs, response and usage
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: catalog-observations
+          path: |
+            .catalog-watch/run/observations.json
+            .catalog-watch/run/debug/02-agent/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  replay-observations:
+    needs: collect
+    if: ${{ !inputs.use_agent && inputs.mode == 'replay' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: catalog-observations
+          path: scripts/catalog-watch/fixtures/observations.json
+          if-no-files-found: error
+          retention-days: 7
+
+  validate:
+    needs: [collect, extract, replay-observations]
+    if: ${{ always() && needs.collect.result == 'success' && (needs.extract.result == 'success' || needs.replay-observations.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: catalog-evidence
+          path: .catalog-watch/run
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: catalog-observations
+          path: .catalog-watch/run
+      - run: node scripts/catalog-watch/cli.mjs prepare
+      - run: mkdir -p .catalog-watch/run/debug/05-validation
+      - run: npm run catalog-watch:test 2>&1 | tee .catalog-watch/run/debug/05-validation/tests.log
+      - run: node scripts/catalog-watch/cli.mjs apply
+      - run: npm run build 2>&1 | tee .catalog-watch/run/debug/05-validation/build.log
+      - run: npm run check:site 2>&1 | tee .catalog-watch/run/debug/05-validation/check-site.log
+      - run: npm run catalog-watch:smoke 2>&1 | tee .catalog-watch/run/debug/05-validation/api-smoke.log
+      - name: Show actual proposal
+        if: always()
+        run: test ! -f .catalog-watch/run/report.md || cat .catalog-watch/run/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: catalog-validation
+          path: |
+            .catalog-watch/run/validated-manifest.json
+            .catalog-watch/run/proposal.json
+            .catalog-watch/run/report.md
+            .catalog-watch/run/debug/03-parse/
+            .catalog-watch/run/debug/04-diff/
+            .catalog-watch/run/debug/05-validation/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: demo-site-preview
+          path: dist/
+          retention-days: 7
+
+  publish:
+    needs: [collect, validate]
+    if: inputs.create_pr
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install trusted base dependencies before obtaining App credentials
+        run: npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: catalog-evidence
+          path: .catalog-watch/run
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: catalog-observations
+          path: .catalog-watch/run
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: catalog-validation
+          path: .catalog-watch/run
+      - name: Optional demo-only App token for automatic PR CI
+        id: app
+        if: vars.CATALOG_APP_ID != ''
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.CATALOG_APP_ID }}
+          private-key: ${{ secrets.CATALOG_APP_PRIVATE_KEY }}
+          owner: user1919191
+          repositories: octafuse-website-demo
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Independently reconstruct and publish only allowed demo files
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+        run: node scripts/catalog-watch/cli.mjs publish --allow-replay true
+      - name: Link the real draft PR
+        run: |
+          echo '## Draft PR result' >> "$GITHUB_STEP_SUMMARY"
+          cat .catalog-watch/run/publish-result.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: catalog-publish-result
+          path: .catalog-watch/run/publish-result.json
+          include-hidden-files: true
+          retention-days: 7
