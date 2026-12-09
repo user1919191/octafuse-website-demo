@@ -176,7 +176,7 @@ jobs:
 
   publish:
     needs: [collect, validate]
-    if: inputs.create_pr
+    if: ${{ always() && inputs.create_pr && needs.collect.result == 'success' && needs.validate.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
