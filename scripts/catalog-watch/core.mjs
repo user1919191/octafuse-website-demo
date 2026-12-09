@@ -118,6 +118,63 @@ export function documentBlocks(raw) {
   return blocks;
 }
 
+// Fixed-source proof for the official transposed table, including rowspan/colspan.
+// A model must still provide an exact quote. The script independently checks its column and value.
+export function verifyDeepSeekTable(source, obs, officialId, block) {
+  const tables = [...source.raw.matchAll(/<table\b[^>]*>[\s\S]*?<\/table>/gi)].map(m => m[0]);
+  for (const table of tables) {
+    const tableText = documentBlocks(table).at(-1)?.text;
+    if (!tableText?.includes(block.text)) continue;
+    const grid = [];
+    const rows = [...table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)];
+    assert(rows.length <= 200, 'Table too large');
+    for (const [r, match] of rows.entries()) {
+      grid[r] ??= []; let column = 0;
+      for (const cell of match[1].matchAll(/<t[dh]\b([^>]*)>([\s\S]*?)<\/t[dh]>/gi)) {
+        while (grid[r][column]) column++;
+        const rowspan = Number(cell[1].match(/rowspan=["']?(\d+)/i)?.[1] ?? 1);
+        const colspan = Number(cell[1].match(/colspan=["']?(\d+)/i)?.[1] ?? 1);
+        assert(rowspan > 0 && rowspan <= 50 && colspan > 0 && column + colspan <= 20, 'Unsupported table span');
+        const text = decodeHtml(cell[2].replace(/<sup\b[^>]*>[\s\S]*?<\/sup>/gi, '').replace(/<br\s*\/?\s*>/gi, ' ').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+        for (let dr = 0; dr < rowspan; dr++) for (let dc = 0; dc < colspan; dc++) {
+          grid[r + dr] ??= [];
+          assert(!grid[r + dr][column + dc], 'Overlapping table spans');
+          grid[r + dr][column + dc] = { text, row: r, column };
+        }
+        column += colspan;
+      }
+    }
+    const header = grid.find(row => row[0]?.text === 'MODEL');
+    if (!header) continue;
+    const column = header.findIndex(cell => cell?.text === officialId);
+    if (column < 0) continue;
+    const d = obs.data;
+    const spec = ['context_window', 'max_tokens'].includes(d.field);
+    const targetRows = grid.map((cells, row) => ({ cells, row })).filter(({ cells }) => {
+      if (spec) return cells[0]?.text === (d.field === 'context_window' ? 'CONTEXT LENGTH' : 'MAX OUTPUT');
+      const label = cells[1]?.text ?? '';
+      const matchField = d.field === 'input_price' ? label.includes('CACHE MISS') : d.field === 'cache_read_price' ? label.includes('CACHE HIT') : d.field === 'output_price' ? label.includes('OUTPUT TOKENS') : false;
+      return matchField && cells[2]?.text.toLowerCase() === obs.dimensions.mode;
+    });
+    assert(targetRows.length === 1, 'Cannot uniquely resolve official table field/mode');
+    const { cells, row } = targetRows[0], cell = cells[column];
+    assert(cell, 'Missing official model column');
+    let amount, unit;
+    if (spec) {
+      const match = cell.text.match(/^(?:MAXIMUM:\s*)?(\d+(?:\.\d+)?)([KM])?$/i);
+      assert(match, 'Unsupported official token specification');
+      amount = match[1]; unit = match[2]?.toUpperCase() === 'K' ? 'K_tokens' : match[2]?.toUpperCase() === 'M' ? 'M_tokens' : 'tokens';
+    } else {
+      const match = cell.text.match(/^\$(\d+(?:\.\d+)?)$/);
+      assert(match && d.currency === 'usd' && d.tier_upto === null && cells[1].text.startsWith('1M '), 'Unsupported official currency/tier/unit');
+      amount = match[1]; unit = 'USD/1M_tokens';
+    }
+    assert(d.raw_decimal === amount && d.unit === unit, 'Model column/value/unit differs from official HTML table');
+    return { table_header: officialId, row, column, cell_text: cell.text, scope: spec ? 'shared specification cell' : obs.dimensions.mode };
+  }
+  fail('No uniquely supported official table context for citation');
+}
+
 export async function collect(root, mode, out, { debugReport = false } = {}) {
   const policy = guardDemo(root);
   guardOutput(root, out);
@@ -273,14 +330,15 @@ export function plan(root, bundle, observations) {
         const d = obs.data; exactKeys(d, ['model_id', 'field', 'currency', 'tier_upto', 'raw_decimal', 'unit']);
         assert(policy.numeric_fields.includes(d.field) && source.fields.includes(d.field), 'Field is not authorized by source and policy');
         const officialId = source.model_aliases?.[d.model_id] ? d.model_id : Object.entries(source.model_aliases ?? {}).find(([, local]) => local === d.model_id)?.[0] ?? d.model_id;
-        assert(block.text.includes(officialId) && new RegExp(`(?<![\\d.])${d.raw_decimal?.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\d.])`).test(block.text), 'Number/model identity not supported by cited block');
+        const tableProof = source.source_id === 'deepseek-pricing' ? verifyDeepSeekTable(source, obs, officialId, block) : null;
+        assert((tableProof || block.text.includes(officialId)) && new RegExp(`(?<![\\d.])${d.raw_decimal?.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\d.])`).test(block.text), 'Number/model identity not supported by cited block');
         const localId = source.model_aliases?.[officialId] ?? d.model_id;
         const found = policy.allowed_model_files.flatMap(file => parsed[file].map((row, i) => ({ file, row, i }))).filter(x => x.row.id === localId);
         assert(found.length === 1 && found[0].row.vendor === source.vendor, 'Ambiguous/unknown model identity');
         const { row, file, i } = found[0]; let targetPath;
         if (['K_tokens', 'M_tokens'].includes(d.unit)) assert(source.unit_multipliers?.[d.unit] === (d.unit === 'K_tokens' ? 1000 : 1000000), 'Unit multiplier not declared by approved source');
         const value = decimalNormalize(d.raw_decimal, d.unit, d.field, d.currency);
-        facts.push({ identity: localId, official_id: officialId, field: d.field, mode: obs.dimensions.mode, currency: d.currency, tier_upto: d.tier_upto, raw_decimal: d.raw_decimal, raw_unit: d.unit, value, normalized_unit: ['context_window', 'max_tokens'].includes(d.field) ? 'tokens' : `${d.currency?.toUpperCase()}/1M_tokens`, evidence: { source_id: obs.source_id, locator: obs.locator, excerpt: obs.excerpt } });
+        facts.push({ identity: localId, official_id: officialId, field: d.field, mode: obs.dimensions.mode, currency: d.currency, tier_upto: d.tier_upto, raw_decimal: d.raw_decimal, raw_unit: d.unit, value, normalized_unit: ['context_window', 'max_tokens'].includes(d.field) ? 'tokens' : `${d.currency?.toUpperCase()}/1M_tokens`, evidence: { source_id: obs.source_id, locator: obs.locator, excerpt: obs.excerpt, table_proof: tableProof } });
         const preliminary = ['context_window', 'max_tokens'].includes(d.field) ? row[d.field] : row.pricing?.[d.currency]?.tiers?.find(t => t.upto === d.tier_upto)?.[d.field];
         comparison = { identity: localId, official_id: officialId, field: d.field, mode: obs.dimensions.mode, currency: d.currency, tier_upto: d.tier_upto, before: preliminary ?? null, after: value, status: preliminary === value ? 'unchanged' : 'changed' };
         comparisons.push(comparison);

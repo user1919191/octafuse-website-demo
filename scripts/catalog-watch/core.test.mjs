@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { collect, plan, render, readJson, sha, strictJson, decimalNormalize, publicAddress, checkUrl, validateCatalog, guardOutput } from './core.mjs';
+import { collect, plan, render, readJson, sha, strictJson, decimalNormalize, publicAddress, checkUrl, validateCatalog, guardOutput, verifyDeepSeekTable, documentBlocks } from './core.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 function sandbox(t) {
@@ -53,6 +53,18 @@ test('per-thousand normalization uses exact decimal arithmetic', () => {
   assert.throws(() => decimalNormalize('128K', 'tokens', 'context_window'));
   assert.throws(() => decimalNormalize('3', 'CNY/1M_tokens', 'input_price', 'usd'));
   assert.throws(() => decimalNormalize('0', 'tokens', 'max_tokens'));
+});
+
+test('transposed HTML proof handles shared cells and refuses another model column', () => {
+  const raw = '<table><tr><td colspan="3">MODEL</td><td>deepseek-flash<sup>(1)</sup></td><td>deepseek-v4-pro</td></tr><tr><td colspan="3">CONTEXT LENGTH</td><td colspan="2">1M</td></tr><tr><td rowspan="2">PRICING</td><td rowspan="2">1M INPUT TOKENS<br>(CACHE MISS)</td><td>OFF-PEAK</td><td>$0.15</td><td>$0.66</td></tr><tr><td>PEAK</td><td>$0.3</td><td>$1.32</td></tr></table>';
+  const blocks = documentBlocks(raw);
+  const context = blocks.find(b => b.text.startsWith('CONTEXT LENGTH'));
+  assert.equal(verifyDeepSeekTable({ raw }, { data: { field: 'context_window', raw_decimal: '1', unit: 'M_tokens' }, dimensions: { mode: 'standard' } }, 'deepseek-v4-pro', context).column, 4);
+  const block = blocks.find(b => b.text.startsWith('PEAK'));
+  const obs = { data: { field: 'input_price', currency: 'usd', tier_upto: null, raw_decimal: '1.32', unit: 'USD/1M_tokens' }, dimensions: { mode: 'peak' } };
+  assert.equal(verifyDeepSeekTable({ raw }, obs, 'deepseek-v4-pro', block).cell_text, '$1.32');
+  obs.data.raw_decimal = '0.3';
+  assert.throws(() => verifyDeepSeekTable({ raw }, obs, 'deepseek-v4-pro', block), /column\/value\/unit/);
 });
 
 test('strict JSON rejects duplicate keys and JSONC syntax', () => {
