@@ -35,7 +35,9 @@ export function guardDemo(root) {
   const policy = readJson(path.join(root, '.github/catalog-watch/policy.json'));
   assert(policy.repository === REPOSITORY, 'Repository policy must be the demo repository');
   assert(!process.env.GITHUB_REPOSITORY || process.env.GITHUB_REPOSITORY === REPOSITORY, 'Refusing non-demo GITHUB_REPOSITORY');
-  const remote = execFileSync('git', ['config', '--get', 'remote.origin.url'], { cwd: root, encoding: 'utf8' }).trim();
+  const remote = execFileSync('git', ['config', '--get', 'remote.origin.url'], { cwd: root, encoding: 'utf8' }).trim()
+    // gh-aw and setup-node rewrite the remote with an embedded token; compare the repository, not the credentials.
+    .replace(/^(https:\/\/)[^@/]+@/i, '$1');
   assert([`https://github.com/${REPOSITORY}.git`, `https://github.com/${REPOSITORY}`, `git@github.com:${REPOSITORY}.git`].includes(remote), 'Refusing non-demo origin');
   return policy;
 }
