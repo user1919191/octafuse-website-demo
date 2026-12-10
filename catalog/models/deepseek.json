@@ -10,8 +10,8 @@
 			"ko": "DeepSeek V4.1 Flash 정식 버전입니다. 빠른 긴 컨텍스트 추론, 코딩, 에이전트용입니다. 사내외 평가에서 성능, 비용, 속도, 총 소요 시간 모두 V4 Pro를 앞섭니다."
 		},
 		"vendor": "deepseek",
-		"context_window": 900000,
-		"max_tokens": 320000,
+		"context_window": 1000000,
+		"max_tokens": 384000,
 		"pricing": {
 			"usd": {
 				"tiers": [
