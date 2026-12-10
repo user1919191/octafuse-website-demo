@@ -1,4 +1,9 @@
-# OctaFuse demo：DeepSeek Catalog Watch
+# OctaFuse demo：Model Catalog Agent
+
+新增的一期 Model 运维实现为 **gh-aw＋Codex**：见
+[Model 运维说明](docs/model-watch.md) 与 `.github/workflows/model-catalog.md`。
+该实现自主取证、Python过滤、原有规则独立验收，真实新增和未获准分支仍只报告。
+下面保留旧 DeepSeek/replay 流程的使用说明，作为回归入口；它不是新的Codex工作流。
 
 独立测试仓库：`user1919191/octafuse-website-demo`。抓取、LLM、提案、CI 和 PR 仅操作本 demo，不操作正式 website、Gateway 或生产托管项目。
 

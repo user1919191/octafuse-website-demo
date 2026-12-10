@@ -25,3 +25,9 @@ pnpm-debug.log*
 
 # Isolated catalog-watch scratch, evidence and local cache
 .catalog-watch/
+
+# Model validation Python bytecode (evidence lives in ignored scratch)
+scripts/model-watch/__pycache__/
+
+# JetBrains project files
+.idea/

@@ -36,6 +36,11 @@ async function github(route, method = 'GET', body) {
 async function publish() {
   guardDemo(root);
   const { bundle, proposal, files } = inputs(); checkManifest(proposal, files);
+  const modelOnly = option('model-only', 'false') === 'true';
+  if (modelOnly) {
+    if (bundle.mode !== 'live' || proposal.operations.some(op => op.op !== 'set_number' || !op.file.startsWith('catalog/models/'))) throw new Error('Model-only publication requires live Model numeric operations');
+    if (!proposal.operations.length) { jsonWrite(path.join(dir, 'publish-result.json'), { status: 'no_change' }); return; }
+  }
   if (!Object.keys(files).length) { jsonWrite(path.join(dir, 'publish-result.json'), { status: 'no_change' }); console.log('No eligible changes; no PR'); return; }
   if (bundle.mode === 'replay' && option('allow-replay', 'false') !== 'true') throw new Error('Replay publication needs explicit --allow-replay true');
   const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
@@ -46,13 +51,13 @@ async function publish() {
   const base = await github(`/git/ref/heads/${encodeURIComponent(baseBranch)}`);
   if (base.object.sha !== bundle.base_sha) throw new Error('stale_base: default branch advanced; rerun collection');
   const open = await github('/pulls?state=open&per_page=100');
-  const prefix = bundle.mode === 'replay' ? '[catalog-demo replay]' : '[catalog-demo live]';
+  const prefix = modelOnly ? '[model-catalog]' : bundle.mode === 'replay' ? '[catalog-demo replay]' : '[catalog-demo live]';
   const existing = open.find(p => p.title.startsWith(prefix) && p.head.repo?.full_name === REPOSITORY);
   if (existing) {
     console.log(`Existing demo PR retained without overwriting: ${existing.html_url}`);
     jsonWrite(path.join(dir, 'publish-result.json'), { status: 'existing_pr', url: existing.html_url }); return;
   }
-  const branch = `automation/catalog-demo-${proposal.fingerprint.slice(0, 20)}-${bundle.base_sha.slice(0, 7)}`;
+  const branch = `automation/${modelOnly ? 'model-catalog' : 'catalog-demo'}-${proposal.fingerprint.slice(0, 20)}-${bundle.base_sha.slice(0, 7)}`;
   const closed = await github(`/pulls?state=closed&head=${encodeURIComponent(REPOSITORY.split('/')[0] + ':' + branch)}&per_page=100`);
   if (closed.some(p => !p.merged_at && Date.now() - Date.parse(p.closed_at) < 30 * 86400000)) {
     jsonWrite(path.join(dir, 'publish-result.json'), { status: 'cooldown' }); console.log('Closed proposal is in cooldown'); return;
@@ -73,7 +78,7 @@ async function publish() {
     await github('/git/refs', 'POST', { ref: `refs/heads/${branch}`, sha: commitSha });
   }
   // No auto merge, no workflow changes, no other repository endpoint is constructed.
-  const pr = await github('/pulls', 'POST', { title: `${prefix} ${proposal.operations.length ? 'Provider / Model proposal' : 'Debug evidence report (no eligible data changes)'}`, head: branch, base: baseBranch, draft: true, body: (proposal.debug_report ? debugReport(proposal) : report(proposal)) + `\n\nHead: ${commitSha}\n<!-- catalog-demo:${proposal.fingerprint} -->\n` });
+  const pr = await github('/pulls', 'POST', { title: `${prefix} ${modelOnly ? 'Verified Model updates' : proposal.operations.length ? 'Provider / Model proposal' : 'Debug evidence report (no eligible data changes)'}`, head: branch, base: baseBranch, draft: true, body: (proposal.debug_report ? debugReport(proposal) : report(proposal)) + `\n\nHead: ${commitSha}\n<!-- catalog-demo:${proposal.fingerprint} -->\n` });
   if (!pr.draft || pr.base.repo.full_name !== REPOSITORY || pr.head.sha !== commitSha) throw new Error('Unexpected PR receipt');
   jsonWrite(path.join(dir, 'publish-result.json'), { status: 'published_pr', url: pr.html_url, head: pr.head.sha });
   console.log(pr.html_url);

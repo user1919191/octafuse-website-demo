@@ -1,0 +1,116 @@
+name: Model Catalog Publish
+on:
+  workflow_run:
+    workflows: [Model Catalog Agent]
+    types: [completed]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: model-catalog-publish
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: >-
+      github.repository == 'user1919191/octafuse-website-demo' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_branch == github.event.repository.default_branch &&
+      (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      has_changes: ${{ steps.result.outputs.has_changes }}
+    steps:
+      # Always use trusted default-branch code, never checkout an artifact/ref
+      # supplied by the agent. Stale proposals are rejected, not rebased blindly.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - run: npm ci --no-audit --no-fund
+      - name: Download only this successful run's proposals
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+          name: model-agent-proposals
+          path: .catalog-watch/model-incoming
+      - name: Reject stale workflow base
+        env:
+          EXPECTED_MODEL_BASE: ${{ github.event.workflow_run.head_sha }}
+        run: node scripts/model-watch/check-run.mjs
+      - run: node scripts/model-watch/cli.mjs prepare
+      - run: npm run catalog-watch:test
+      - run: npm run catalog-watch:validate
+      - name: Record independently validated outcome
+        id: result
+        run: node scripts/model-watch/check-run.mjs --result
+      - name: Upload verified outcome and debug stages
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: model-independent-validation
+          path: .catalog-watch/model-agent/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: verify
+    if: needs.verify.outputs.has_changes == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: model-independent-validation
+          path: .catalog-watch/model-incoming
+      - name: Check originating run against trusted checkout
+        env:
+          EXPECTED_MODEL_BASE: ${{ github.event.workflow_run.head_sha }}
+        run: node scripts/model-watch/check-run.mjs
+      - name: Optional demo-only App token so the draft PR triggers CI
+        id: app
+        if: vars.CATALOG_APP_ID != ''
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        with:
+          app-id: ${{ vars.CATALOG_APP_ID }}
+          private-key: ${{ secrets.CATALOG_APP_PRIVATE_KEY }}
+          owner: user1919191
+          repositories: octafuse-website-demo
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Refetch, revalidate and publish Model-only draft
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+        run: node scripts/model-watch/cli.mjs publish
+      - name: Save actual draft PR receipt
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: model-publish-receipt
+          path: .catalog-watch/model-agent/approved/publish-result.json
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
