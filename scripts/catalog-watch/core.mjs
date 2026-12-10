@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import https from 'node:https';
 import dns from 'node:dns/promises';
 import net from 'node:net';
+import tls from 'node:tls';
 import { execFileSync } from 'node:child_process';
 import Ajv from 'ajv';
 import { parseTree, findNodeAtLocation, applyEdits } from 'jsonc-parser';
@@ -73,16 +74,61 @@ export function checkUrl(input, hosts) {
   return url;
 }
 
+// Confined runners (GitHub Actions + awf) expose an HTTP CONNECT proxy and block
+// every direct egress, so honour HTTPS_PROXY when present. Without a proxy the
+// hardened direct path (pinned DNS, public-address check) is unchanged.
+class TunnelAgent extends https.Agent {
+  constructor(hostname, endpoint) {
+    super({ keepAlive: false });
+    this.targetHost = hostname;
+    this.endpoint = endpoint;
+  }
+
+  createConnection(_options, callback) {
+    const socket = net.connect(Number(this.endpoint.port) || 3128, this.endpoint.hostname, () => {
+      socket.write(`CONNECT ${this.targetHost}:443 HTTP/1.1\r\nHost: ${this.targetHost}:443\r\n\r\n`);
+    });
+    let buffer = '';
+    const handshake = chunk => {
+      buffer += chunk.toString('latin1');
+      const boundary = buffer.indexOf('\r\n\r\n');
+      if (boundary === -1) {
+        if (buffer.length > 16384) { socket.destroy(); callback(new Error('Proxy handshake too large')); }
+        return;
+      }
+      socket.removeListener('data', handshake);
+      const status = buffer.slice(0, buffer.indexOf('\r\n'));
+      if (!/^HTTP\/1\.[01] 200/i.test(status)) { socket.destroy(); callback(new Error(`Proxy CONNECT rejected: ${status}`)); return; }
+      const rest = buffer.slice(boundary + 4);
+      if (rest) socket.unshift(Buffer.from(rest, 'latin1'));
+      callback(null, tls.connect({ socket, servername: this.targetHost }));
+    };
+    socket.on('data', handshake);
+    socket.on('error', callback);
+  }
+}
+
+export function proxyAgent(hostname) {
+  const proxy = process.env.HTTPS_PROXY || process.env.https_proxy || process.env.HTTP_PROXY || process.env.http_proxy;
+  if (!proxy) return null;
+  return new TunnelAgent(hostname, new URL(proxy));
+}
+
 async function fetchPage(input, source, policy, hops = 0) {
   assert(hops <= 4, 'Too many redirects');
   const url = checkUrl(input, source.allowed_hosts);
-  const addresses = await dns.lookup(url.hostname, { all: true });
-  assert(addresses.length && addresses.every(a => publicAddress(a.address)), 'Non-public DNS result');
-  const chosen = addresses.find(a => a.family === 4) ?? addresses[0];
+  const agent = proxyAgent(url.hostname);
+  let lookup;
+  if (!agent) {
+    const addresses = await dns.lookup(url.hostname, { all: true });
+    assert(addresses.length && addresses.every(a => publicAddress(a.address)), 'Non-public DNS result');
+    const chosen = addresses.find(a => a.family === 4) ?? addresses[0];
+    lookup = (_host, options, callback) => options.all ? callback(null, [chosen]) : callback(null, chosen.address, chosen.family);
+  }
   const result = await new Promise((resolve, reject) => {
     const request = https.get(url, {
       headers: { 'User-Agent': 'Octafuse-Demo-Catalog-Watch/1.0', Accept: 'text/html, application/json, text/plain', 'Accept-Encoding': 'identity' },
-      lookup: (_host, options, callback) => options.all ? callback(null, [chosen]) : callback(null, chosen.address, chosen.family),
+      ...(agent ? { agent } : { lookup }),
     }, response => {
       const chunks = []; let bytes = 0;
       response.on('data', chunk => { bytes += chunk.length; if (bytes > policy.max_response_bytes) request.destroy(new Error('Response too large')); else chunks.push(chunk); });

@@ -5,7 +5,7 @@ import dns from 'node:dns/promises';
 import zlib from 'node:zlib';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { guardDemo, guardOutput, publicAddress, checkUrl, documentBlocks, collect, plan, render, readJson, sha, stable, jsonWrite, validateCatalog } from '../catalog-watch/core.mjs';
+import { guardDemo, guardOutput, publicAddress, checkUrl, documentBlocks, collect, plan, render, readJson, sha, stable, jsonWrite, validateCatalog, proxyAgent } from '../catalog-watch/core.mjs';
 
 const DEFAULT_DIR = '.catalog-watch/model-agent';
 export const python = () => process.env.MODEL_WATCH_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
@@ -49,12 +49,17 @@ export function inspect(root, dir) {
 export async function fetchOfficial(input, hosts, hops = 0) {
   if (hops > 4) throw new Error('Redirect limit exceeded');
   const url = checkUrl(input, hosts);
-  const addresses = await dns.lookup(url.hostname, { all: true });
-  if (!addresses.length || !addresses.every(a => publicAddress(a.address))) throw new Error('Non-public DNS');
-  const address = addresses.find(a => a.family === 4) || addresses[0];
+  const agent = proxyAgent(url.hostname);
+  let lookup;
+  if (!agent) {
+    const addresses = await dns.lookup(url.hostname, { all: true });
+    if (!addresses.length || !addresses.every(a => publicAddress(a.address))) throw new Error('Non-public DNS');
+    const address = addresses.find(a => a.family === 4) || addresses[0];
+    lookup = (_host, options, done) => options.all ? done(null, [address]) : done(null, address.address, address.family);
+  }
   const response = await new Promise((resolve, reject) => {
     const req = https.get(url, { headers: { 'User-Agent': 'Octafuse-Model-Watch/1.0', 'Accept-Encoding': 'identity' },
-      lookup: (_host, options, done) => options.all ? done(null, [address]) : done(null, address.address, address.family) }, res => {
+      ...(agent ? { agent } : { lookup }) }, res => {
       const chunks = []; let bytes = 0;
       res.on('data', chunk => { bytes += chunk.length; if (bytes > 8 * 1024 * 1024) req.destroy(new Error('Response limit')); else chunks.push(chunk); });
       res.on('error', reject);
