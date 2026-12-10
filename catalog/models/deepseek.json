@@ -10,16 +10,16 @@
 			"ko": "DeepSeek V4.1 Flash 정식 버전입니다. 빠른 긴 컨텍스트 추론, 코딩, 에이전트용입니다. 사내외 평가에서 성능, 비용, 속도, 총 소요 시간 모두 V4 Pro를 앞섭니다."
 		},
 		"vendor": "deepseek",
-		"context_window": 1000000,
-		"max_tokens": 384000,
+		"context_window": 900000,
+		"max_tokens": 320000,
 		"pricing": {
 			"usd": {
 				"tiers": [
 					{
 						"upto": null,
-						"input_price": 0.15,
+						"input_price": 0.2,
 						"output_price": 0.6,
-						"cache_read_price": 0.003,
+						"cache_read_price": null,
 						"cache_write_price": null
 					}
 				],
@@ -42,7 +42,7 @@
 				"tiers": [
 					{
 						"upto": null,
-						"input_price": 1,
+						"input_price": 999,
 						"output_price": 4,
 						"cache_read_price": 0.02,
 						"cache_write_price": null
@@ -76,81 +76,6 @@
 		"released": "2026-09-10"
 	},
 	{
-		"id": "deepseek-v4-pro",
-		"display_name": "DeepSeek V4 Pro",
-		"description": "The official DeepSeek V4 Pro flagship for advanced reasoning, coding, and sustained agent workloads. The 0813 production checkpoint keeps 1M context and dual thinking modes under the same API name.",
-		"i18n": {
-			"en": "The official DeepSeek V4 Pro flagship for advanced reasoning, coding, and sustained agent workloads. The 0813 production checkpoint keeps 1M context and dual thinking modes under the same API name.",
-			"zh": "DeepSeek V4 Pro 正式版旗舰模型，面向高级推理、编程与持续 Agent 任务。0813 生产检查点沿用同一 API 名称，提供 1M 上下文与思考/非思考双模式。",
-			"ja": "DeepSeek V4 Pro の正式版フラッグシップです。高度な推論、コーディング、長く続くエージェント作業向けです。0813 の本番チェックポイントは同じ API 名のまま、1M コンテキストと思考あり・思考なしの両モードを出します。",
-			"ko": "DeepSeek V4 Pro 정식 플래그십입니다. 고급 추론, 코딩, 오래 이어지는 에이전트 작업용입니다. 0813 프로덕션 체크포인트는 같은 API 이름을 유지한 채 1M 컨텍스트와 사고 있음·사고 없음 두 모드를 제공합니다."
-		},
-		"vendor": "deepseek",
-		"context_window": 1000000,
-		"max_tokens": 384000,
-		"pricing": {
-			"usd": {
-				"tiers": [
-					{
-						"upto": null,
-						"input_price": 0.66,
-						"output_price": 1.98,
-						"cache_read_price": 0.022,
-						"cache_write_price": null
-					}
-				],
-				"schedule": [
-					{
-						"start": "09:00",
-						"end": "12:00",
-						"factor": 2,
-						"days": [1, 2, 3, 4, 5]
-					},
-					{
-						"start": "14:00",
-						"end": "18:00",
-						"factor": 2,
-						"days": [1, 2, 3, 4, 5]
-					}
-				]
-			},
-			"cny": {
-				"tiers": [
-					{
-						"upto": null,
-						"input_price": 4.5,
-						"output_price": 13.5,
-						"cache_read_price": 0.15,
-						"cache_write_price": null
-					}
-				],
-				"schedule": [
-					{
-						"start": "09:00",
-						"end": "12:00",
-						"factor": 2,
-						"days": [1, 2, 3, 4, 5]
-					},
-					{
-						"start": "14:00",
-						"end": "18:00",
-						"factor": 2,
-						"days": [1, 2, 3, 4, 5]
-					}
-				]
-			}
-		},
-		"modalities": {
-			"input": [
-				"text"
-			],
-			"output": [
-				"text"
-			]
-		},
-		"released": "2026-08-13"
-	},
-	{
 		"id": "deepseek-v4-flash",
 		"display_name": "DeepSeek V4 Flash",
 		"description": "The official DeepSeek V4 Flash model for fast long-context reasoning, coding, and agents. The 0731 post-training refresh keeps the mixture-of-experts architecture while strengthening agentic coding and tool use.",
@@ -161,7 +86,7 @@
 			"ko": "DeepSeek V4 Flash 정식 버전입니다. 빠른 긴 컨텍스트 추론, 코딩, 에이전트용입니다. 0731 포스트트레이닝 갱신은 혼합 전문가 구조를 유지한 채 에이전트 코딩과 도구 호출을 강화했습니다."
 		},
 		"vendor": "deepseek",
-		"context_window": 1000000,
+		"context_window": null,
 		"max_tokens": 384000,
 		"pricing": {
 			"usd": {

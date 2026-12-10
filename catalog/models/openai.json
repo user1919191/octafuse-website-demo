@@ -10,7 +10,7 @@
 			"ko": "난도가 높고 처음부터 끝까지 이어지는 작업용 OpenAI 플래그십입니다. 추론, 코딩, 컴퓨터 사용, 조사, 문서 작성에 맞습니다. reasoning.effort는 low, medium, high, xhigh, max이고 none은 지원하지 않습니다. 도구 호출은 Responses API를 쓰세요. 텍스트만이면 Chat Completions도 됩니다."
 		},
 		"vendor": "openai",
-		"context_window": 1050000,
+		"context_window": null,
 		"max_tokens": 128000,
 		"pricing": {
 			"usd": {

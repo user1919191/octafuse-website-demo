@@ -11,7 +11,7 @@
 		},
 		"vendor": "anthropic",
 		"context_window": 1000000,
-		"max_tokens": 128000,
+		"max_tokens": null,
 		"pricing": {
 			"usd": {
 				"tiers": [
