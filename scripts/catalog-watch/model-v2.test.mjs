@@ -1,7 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import net from 'node:net';import https from 'node:https';import {fileURLToPath} from 'node:url';import {execFileSync} from 'node:child_process';
-import {sha,stable,TunnelAgent,jsonWrite} from './core.mjs';import {collectV2,extractV2,planV2,renderV2,validateCandidate,registry} from '../model-watch/v2.mjs';import {validateModel,validateProfile} from '../model-watch/contracts.mjs';import {canonicalGitContent} from '../model-watch/git-content.mjs';import {runPython} from '../model-watch/cli.mjs';import {publishV2} from '../model-watch/publish.mjs';
+import {sha,stable,TunnelAgent,jsonWrite} from './core.mjs';import {collectV2,extractV2,planV2,renderV2,validateCandidate,registry,priceViewLinks} from '../model-watch/v2.mjs';import {validateModel,validateProfile} from '../model-watch/contracts.mjs';import {canonicalGitContent} from '../model-watch/git-content.mjs';import {runPython} from '../model-watch/cli.mjs';import {publishV2} from '../model-watch/publish.mjs';
 const repo=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 test('public embedded JSON is decoded as data, never executed or read as instructions',()=>{runPython(repo,'test_embedded.py',[]);});
+test('official language/currency switches are followed only within the same product and regional scope',()=>{
+ const s={vendor:'deepseek',url:'https://api-docs.deepseek.com/quick_start/pricing/',locale:'en',scope:'official-api'};
+ const links=priceViewLinks(s,'<a href="/zh-cn/quick_start/pricing/?currency=CNY">中文</a><a href="/quick_start/pricing/?currency=USD">USD</a><a href="https://evil.example/pricing?currency=CNY">bad</a><a href="/other/product/?currency=CNY">wrong product</a><a href="/quick_start/pricing/?region=china&currency=CNY">different region</a>',['api-docs.deepseek.com']);
+ assert.equal(links.length,2);assert.ok(links.every(l=>l.scope===s.scope&&l.discovered_from===s.url));
+});
 function fixture(t){const root=fs.mkdtempSync(path.join(repo,'.catalog-watch/v2-test-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  for(const f of ['catalog','.github/catalog-watch','.github/model-watch','.gitattributes'])fs.cpSync(path.join(repo,f),path.join(root,f),{recursive:true});
  execFileSync('git',['init','--quiet'],{cwd:root});execFileSync('git',['remote','add','origin','https://github.com/user1919191/octafuse-website-demo.git'],{cwd:root});execFileSync('git',['-c','user.name=Test','-c','user.email=test@example.invalid','commit','--allow-empty','-qm','test'],{cwd:root});return root;}

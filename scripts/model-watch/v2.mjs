@@ -40,15 +40,31 @@ export function requestsV2(root,candidate){
   const key=r.vendor+' '+r.url;if(seen.has(key))return null;seen.add(key);return{vendor:r.vendor,url:r.url,scope,locale,...(configured?.page_model_id?{page_model_id:configured.page_model_id}:{})};
  }).filter(Boolean);
 }
+export function priceViewLinks(source,raw,hosts){
+ if(source.scope==='research-only')return[];
+ const family=u=>{const p=new URL(u);p.pathname=p.pathname.replace(/\/(?:zh(?:-cn)?|en(?:-us)?)\//ig,'/').replace(/\.md$/,'').replace(/\/$/,'');
+  for(const key of ['lang','locale','currency'])p.searchParams.delete(key);return p.origin+p.pathname+p.search;};
+ const result=[];
+ for(const match of raw.matchAll(/href=["']([^"']+)["']/g)){
+  let u;try{u=new URL(match[1].replaceAll('&amp;','&'),source.url);checkUrl(u.href,hosts);}catch{continue;}
+  if(!/\/(?:zh(?:-cn)?|en(?:-us)?)\/|[?&](?:lang|locale|currency)=/i.test(u.href))continue;
+  u.hash='';if(family(u.href)!==family(source.url)||u.href===source.url)continue;
+  result.push({...source,url:u.href,locale:u.searchParams.get('locale')||u.searchParams.get('lang')||(/\/zh(?:-cn)?\//i.test(u.pathname)?'zh':'en'),discovered_from:source.url});
+ }
+ return result.slice(0,8);
+}
 export async function collectV2(root,dir,candidate,{fetcher=fetchOfficial}={}){
  guardDemo(root);guardOutput(root,dir);const reg=registry(root),models=inventory(root);
  const baseline=Object.fromEntries([...new Set(models.map(m=>m.file)),...fs.readdirSync(path.join(root,'catalog/models')).filter(n=>n.endsWith('.json')).map(n=>'catalog/models/'+n)].map(f=>{const raw=fs.readFileSync(path.join(root,f),'utf8');strictJson(raw);return[f,{raw,hash:sha(raw)}];}));
  const bundle={schema_version:2,repository:'user1919191/octafuse-website-demo',base_sha:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),registry_hash:sha(stable(reg)),baseline,snapshots:[],issues:[]};
  const requests=requestsV2(root,candidate);
+ const seenRequests=new Set(requests.map(r=>r.vendor+' '+r.url));
  // Bounded concurrency, not one unbounded Promise per vendor/page.
  let index=0;await Promise.all(Array.from({length:Math.min(3,requests.length)},async()=>{
   while(index<requests.length){const r=requests[index++],v=reg.vendors[r.vendor],id=r.vendor+'-'+sha(r.url).slice(0,16),folder=path.join(dir,'debug/01-evidence',id);fs.mkdirSync(folder,{recursive:true});
-   try{const p=await fetcher(r.url,v.hosts);const source={...r,source_id:id,raw:p.raw,body_hash:sha(p.raw),fetched_at:p.fetched_at,final_url:p.final_url,
+   try{const p=await fetcher(r.url,v.hosts);
+    for(const alt of priceViewLinks(r,p.raw,v.hosts)){const key=alt.vendor+' '+alt.url;if(requests.length<80&&!seenRequests.has(key)){seenRequests.add(key);requests.push(alt);}}
+    const source={...r,source_id:id,raw:p.raw,body_hash:sha(p.raw),fetched_at:p.fetched_at,final_url:p.final_url,
     aliases:v.aliases??{},billing_timezone:v.billing_timezone??null,models:Object.fromEntries(models.filter(m=>m.vendor===r.vendor).map(({file,...m})=>[m.id,m]))};
     checkUrl(p.final_url,v.hosts);fs.writeFileSync(path.join(folder,'response.raw'),p.original??p.raw);fs.writeFileSync(path.join(folder,'response.txt'),p.raw);
     const {raw,...meta}=source;jsonWrite(path.join(folder,'metadata.json'),meta);bundle.snapshots.push(source);
@@ -127,6 +143,7 @@ export function planV2(root,bundle,extracted,candidate){
    const hasPrice=facts.some(f=>f.field==='input_price'||f.field==='price_per_second'||f.field==='price_per_character'||f.field==='default');
    assert.ok(hasPrice,'No official price evidence for model');
    if(!existing){
+    assert.ok(reg.vendors[vendor].capabilities.includes('append_complete_model'),'Model append is not enabled for this vendor');
     assert.ok(Object.keys(validPrices).length,'New model lacks complete representable pricing');
     const modalities={};for(const d of ['input','output']){const f=unique(facts,'modalities',f=>f.direction===d);assert.ok(f,'New model needs evidenced '+d+' modalities');modalities[d]=f.value;}
     const suffix=modalities.output.includes('embedding')?'-embedding':modalities.output.includes('image')?'-image':Object.values(validPrices).some(p=>p.audio_billing_mode==='per_character')?'-audio-tts':Object.values(validPrices).some(p=>p.audio_billing_mode)?'-audio-asr':'';
@@ -140,6 +157,7 @@ export function planV2(root,bundle,extracted,candidate){
    const file=existing.file,index=JSON.parse(bundle.baseline[file].raw).findIndex(m=>m.id===id);
    const add=(p,value,receipt)=>{let old=JSON.parse(bundle.baseline[file].raw);for(const k of p){assert.ok(old!==null&&Object.hasOwn(old,k),'Missing key remains outside write scope');old=old[k];}
     comparisons.push({identity:id,file,path:p,before:old,after:value,status:equal(old,value)?'unchanged':'changed'});if(equal(old,value))return;
+    assert.ok(reg.vendors[vendor].capabilities.includes(old===null?'fill_existing_null':'update_existing'),'Vendor capability does not permit this edit');
     assert.ok(old===null||typeof old===typeof value,'Type migration forbidden');
     operations.push({op:typeof value==='number'?'replace_scalar':'replace_value',file,path:p,expected:old,value,identity:id,evidence:receipt,risk:typeof old==='number'&&(old===0||value===0||value/old>2||value/old<0.5)?'high':'routine'});
    };
