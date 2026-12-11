@@ -1,0 +1,366 @@
+{
+  "schema_version": 2,
+  "pricing_first": true,
+  "currency_from": "explicit table labels, never locale or FX",
+  "vendors": {
+    "aliyun": {
+      "hosts": [
+        "help.aliyun.com",
+        "www.alibabacloud.com"
+      ],
+      "aliases": {},
+      "views": [
+        {
+          "url": "https://help.aliyun.com/zh/model-studio/model-pricing",
+          "locale": "zh",
+          "scope": "china-api"
+        },
+        {
+          "url": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
+          "locale": "en",
+          "scope": "international-api"
+        }
+      ],
+      "capabilities": [
+        "update_existing",
+        "fill_existing_null",
+        "append_complete_model"
+      ],
+      "adapter": "bilingual-tables-v2"
+    },
+    "anthropic": {
+      "hosts": [
+        "platform.claude.com"
+      ],
+      "aliases": {},
+      "views": [
+        {
+          "url": "https://platform.claude.com/docs/en/about-claude/pricing.md",
+          "locale": "en",
+          "scope": "official-api"
+        },
+        {
+          "url": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "locale": "en",
+          "scope": "official-api"
+        }
+      ],
+      "capabilities": [
+        "update_existing",
+        "fill_existing_null",
+        "append_complete_model"
+      ],
+      "adapter": "bilingual-tables-v2"
+    },
+    "bytedance": {
+      "hosts": [
+        "ark.volcengine.com",
+        "docs.byteplus.com"
+      ],
+      "aliases": {},
+      "views": [
+        {
+          "url": "https://ark.volcengine.com/region:cn-beijing/docs/model-pricing.md",
+          "locale": "zh",
+          "scope": "china-api"
+        }
+      ],
+      "capabilities": [
+        "update_existing",
+        "fill_existing_null",
+        "append_complete_model"
+      ],
+      "adapter": "bilingual-tables-v2"
+    },
+    "deepseek": {
+      "hosts": [
+        "api-docs.deepseek.com"
+      ],
+      "aliases": {
+        "deepseek-flash": "deepseek-v4.1-flash"
+      },
+      "views": [
+        {
+          "url": "https://api-docs.deepseek.com/quick_start/pricing/",
+          "locale": "en",
+          "scope": "official-api"
+        },
+        {
+          "url": "https://api-docs.deepseek.com/zh-cn/quick_start/pricing.md",
+          "locale": "zh",
+          "scope": "official-api"
+        },
+        {
+          "url": "https://api-docs.deepseek.com/zh-cn/quick_start/pricing/",
+          "locale": "zh",
+          "scope": "official-api"
+        }
+      ],
+      "capabilities": [
+        "update_existing",
+        "fill_existing_null",
+        "append_complete_model"
+      ],
+      "adapter": "bilingual-tables-v2"
+    },
+    "elevenlabs": {
+      "hosts": [
+        "elevenlabs.io"
+      ],
+      "aliases": {},
+      "views": [
+        {
+          "url": "https://elevenlabs.io/pricing/api",
+          "locale": "en",
+          "scope": "official-api"
+        }
+      ],
+      "capabilities": [
+        "update_existing",
+        "fill_existing_null",
+        "append_complete_model"
+      ],
+      "adapter": "bilingual-tables-v2"
+    },
+    "google": {
+      "hosts": [
+        "ai.google.dev",
+        "aistudio.google.com"
+      ],
+      "aliases": {},
+      "views": [
+        {
+          "url": "https://ai.google.dev/gemini-api/docs/pricing",
+          "locale": "en",
+          "scope": "official-api"
+        }
+      ],
+      "capabilities": [
+        "update_existing",
+        "fill_existing_null",
+        "append_complete_model"
+      ],
+      "adapter": "bilingual-tables-v2"
+    },
+    "meituan": {
+      "hosts": [
+        "longcat.chat"
+      ],
+      "aliases": {},
+      "views": [
+        {
+          "url": "https://longcat.chat/platform/docs/zh/pricing/long-cat-2.0",
+          "locale": "zh",
+          "scope": "official-api",
+          "page_model_id": "longcat-2.0"
+        }
+      ],
+      "capabilities": [
+        "update_existing",
+        "fill_existing_null",
+        "append_complete_model"
+      ],
+      "adapter": "bilingual-tables-v2"
+    },
+    "minimax": {
+      "hosts": [
+        "platform.minimax.cn",
+        "platform.minimaxi.com",
+        "platform.minimax.io"
+      ],
+      "aliases": {},
+      "views": [
+        {
+          "url": "https://platform.minimax.cn/docs/pricing/overview.md",
+          "locale": "zh",
+          "scope": "china-api"
+        },
+        {
+          "url": "https://platform.minimax.io/docs/pricing/overview.md",
+          "locale": "en",
+          "scope": "international-api"
+        }
+      ],
+      "capabilities": [
+        "update_existing",
+        "fill_existing_null",
+        "append_complete_model"
+      ],
+      "adapter": "bilingual-tables-v2"
+    },
+    "moonshot": {
+      "hosts": [
+        "platform.kimi.com",
+        "platform.kimi.ai"
+      ],
+      "aliases": {},
+      "views": [
+        {
+          "url": "https://platform.kimi.com/docs/pricing/chat",
+          "locale": "en",
+          "scope": "official-api"
+        },
+        {
+          "url": "https://platform.kimi.ai/docs/pricing/chat",
+          "locale": "en",
+          "scope": "official-api"
+        },
+        {
+          "url": "https://platform.kimi.com/docs/pricing/chat.md",
+          "locale": "en",
+          "scope": "official-api"
+        },
+        {
+          "url": "https://platform.kimi.ai/docs/pricing/chat.md",
+          "locale": "en",
+          "scope": "official-api"
+        }
+      ],
+      "capabilities": [
+        "update_existing",
+        "fill_existing_null",
+        "append_complete_model"
+      ],
+      "adapter": "bilingual-tables-v2"
+    },
+    "openai": {
+      "hosts": [
+        "developers.openai.com",
+        "openai.com"
+      ],
+      "aliases": {},
+      "views": [
+        {
+          "url": "https://developers.openai.com/api/docs/pricing",
+          "locale": "en",
+          "scope": "official-api"
+        },
+        {
+          "url": "https://openai.com/api/pricing/",
+          "locale": "en",
+          "scope": "official-api"
+        }
+      ],
+      "capabilities": [
+        "update_existing",
+        "fill_existing_null",
+        "append_complete_model"
+      ],
+      "adapter": "bilingual-tables-v2"
+    },
+    "stepfun": {
+      "hosts": [
+        "platform.stepfun.com",
+        "platform.stepfun.ai"
+      ],
+      "aliases": {},
+      "views": [
+        {
+          "url": "https://platform.stepfun.com/docs/zh/guides/pricing/details.md",
+          "locale": "zh",
+          "scope": "china-api"
+        },
+        {
+          "url": "https://platform.stepfun.ai/docs/en/guides/pricing/details.md",
+          "locale": "en",
+          "scope": "international-api"
+        }
+      ],
+      "capabilities": [
+        "update_existing",
+        "fill_existing_null",
+        "append_complete_model"
+      ],
+      "adapter": "bilingual-tables-v2"
+    },
+    "tencent": {
+      "hosts": [
+        "cloud.tencent.com",
+        "www.tencentcloud.com"
+      ],
+      "aliases": {},
+      "views": [
+        {
+          "url": "https://cloud.tencent.com/document/product/1823/130055",
+          "locale": "zh",
+          "scope": "official-api"
+        }
+      ],
+      "capabilities": [
+        "update_existing",
+        "fill_existing_null",
+        "append_complete_model"
+      ],
+      "adapter": "bilingual-tables-v2"
+    },
+    "xai": {
+      "hosts": [
+        "docs.x.ai",
+        "docs.grok.com"
+      ],
+      "aliases": {},
+      "views": [
+        {
+          "url": "https://docs.x.ai/developers/pricing",
+          "locale": "en",
+          "scope": "official-api"
+        }
+      ],
+      "capabilities": [
+        "update_existing",
+        "fill_existing_null",
+        "append_complete_model"
+      ],
+      "adapter": "bilingual-tables-v2"
+    },
+    "xiaomi": {
+      "hosts": [
+        "mimo.mi.com"
+      ],
+      "aliases": {},
+      "views": [
+        {
+          "url": "https://mimo.mi.com/docs/zh-CN/price/pay-as-you-go.md",
+          "locale": "zh",
+          "scope": "official-api"
+        },
+        {
+          "url": "https://mimo.mi.com/docs/en/price/pay-as-you-go.md",
+          "locale": "en",
+          "scope": "official-api"
+        }
+      ],
+      "capabilities": [
+        "update_existing",
+        "fill_existing_null",
+        "append_complete_model"
+      ],
+      "adapter": "bilingual-tables-v2"
+    },
+    "zhipu": {
+      "hosts": [
+        "docs.bigmodel.cn",
+        "docs.z.ai"
+      ],
+      "aliases": {},
+      "views": [
+        {
+          "url": "https://docs.bigmodel.cn/cn/guide/start/pricing.md",
+          "locale": "zh",
+          "scope": "china-api"
+        },
+        {
+          "url": "https://docs.z.ai/guides/overview/pricing.md",
+          "locale": "en",
+          "scope": "international-api"
+        }
+      ],
+      "capabilities": [
+        "update_existing",
+        "fill_existing_null",
+        "append_complete_model"
+      ],
+      "adapter": "bilingual-tables-v2"
+    }
+  }
+}

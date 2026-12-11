@@ -1,3 +1,7 @@
+# 当前入口：Model V2
+
+当前实现与新工作流使用 [Model Watch V2](model-watch-v2.md)。下列为旧 V1 历史说明；其中两文件白名单、live 新增禁用、null 全禁不适用于 v2-* 入口，旧 replay 命令仍保留回归。
+
 # Model 自动运维（demo，一期）
 
 本实现以 `docs/model-watch/design.md` 为需求依据，

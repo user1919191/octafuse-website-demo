@@ -1,3 +1,5 @@
+> 历史 V1 设计。本轮实施以 [V2 设计](design-v2.md) 和 [当前运行说明](../model-watch-v2.md) 为准；冻结旧 Agent 白名单/禁止新增/null 全禁的段落不适用于 V2。
+
 # Website 端运维 Agent
 
 > 修订：2026-12-10。采用 GitHub Actions＋gh-aw＋Codex 引擎，严格沿用项目现有 JSON 规则、结构与校验结果。按既有计费形态允许 null/缺省；USD/CNY 至少一个有可信官方证据即可进入新增/修改判定，没有证据的币种不写、不推算。Codex 自主取证和调试，Python 按现有规则验收。本文不代表工作流迁移或运行验收已完成。
