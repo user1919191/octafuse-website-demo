@@ -231,6 +231,11 @@ def extract(bundle):
                     if idcol>=len(row): continue
                     model=identity(row[idcol])
                     if not model: continue
+                    range_columns=[i for i,h in enumerate(header) if re.search(r'input tokens per request|输入.?Token数|token range|上下文区间',h,re.I)]
+                    if any(i<len(row) and not re.search(r'no tiered pricing|无阶梯|unlimited|不限',row[i],re.I) for i in range_columns):
+                        # A displayed 0<Token<=1M range is not an unbounded
+                        # tier. It needs the source-specific interval adapter.
+                        continue
                     row_scope=' '.join(row[i] for i,h in enumerate(header) if i<len(row) and re.search(r'type|mode|类型|模式',h,re.I))
                     boundary=None
                     boundcols=[i for i,h in enumerate(header) if re.fullmatch(r'tier upto|upto|档位上限',h,re.I)]
