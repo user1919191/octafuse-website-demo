@@ -193,14 +193,14 @@ export function planV2(root,bundle,extracted,candidate){
  const fingerprint=sha(stable({base:bundle.base_sha,operations:operations.map(({evidence,...op})=>op)}));
  const coveredVendors=new Set(extracted.coverage.map(c=>c.vendor));
  const coverage=[...extracted.coverage,...bundle.issues,...Object.keys(reg.vendors).filter(v=>!coveredVendors.has(v)&&!bundle.issues.some(i=>i.vendor===v)).map(v=>({vendor:v,status:'not_visited'}))];
- const modelCoverage=all.filter(m=>!selected||selected.includes(m.id)).map(m=>{
+ const modelCoverage=all.map(m=>{
   const found=extracted.facts.filter(f=>f.vendor===m.vendor&&f.model_id===m.id);const fields=['context_window','max_tokens'].filter(k=>Object.hasOwn(m,k)).map(k=>({field:k,status:found.some(f=>f.field===k)?'observed':m[k]===null?'retained_null_unverified':'no_evidence'}));
   for(const [currency,p]of Object.entries(m.pricing??{}))for(const key of ['input_price','output_price','cache_read_price','cache_write_price','price_per_second','price_per_character','default']){
    const exists=p.tiers?.some(t=>Object.hasOwn(t,key))||Object.hasOwn(p.audio??{},key)||Object.hasOwn(p.image??{},key);if(exists)fields.push({field:key,currency,status:found.some(f=>f.field===key&&f.currency===currency)?'observed':'no_evidence'});
   }
-  return{vendor:m.vendor,model_id:m.id,file:m.file,fields,operations:operations.filter(o=>o.identity===m.id).length,blocked:blocked.filter(b=>b.model_id===m.id)};
+  return{vendor:m.vendor,model_id:m.id,file:m.file,selected:!selected||selected.includes(m.id),fields,operations:operations.filter(o=>o.identity===m.id).length,blocked:blocked.filter(b=>b.model_id===m.id)};
  });
- const complete=coverage.every(c=>c.status==='parsed')&&modelCoverage.every(m=>m.fields.every(f=>f.status==='observed'));
+ const complete=coverage.every(c=>c.status==='parsed')&&modelCoverage.every(m=>m.selected&&m.fields.every(f=>f.status==='observed'));
  return{schema_version:2,base_sha:bundle.base_sha,operations,blocked,comparisons,coverage,model_coverage:modelCoverage,coverage_complete:complete,fingerprint,status:operations.length?'changes_ready':blocked.length||!complete?'blocked':'no_change'};
 }
 export function renderV2(bundle,proposal){

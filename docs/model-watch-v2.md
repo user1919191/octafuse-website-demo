@@ -11,7 +11,7 @@ node scripts/model-watch/cli.mjs v2-prepare
 node scripts/model-watch/cli.mjs v2-check-baseline
 ```
 
-候选格式为 `{"schema_version":2,"requests":[]}`。空 requests 读取 registry 的各定价视图；可选择具体 `{vendor,url}` 分批采集。`selected_models` 可限定模型。所有事实由可信 `tables.py` 重新解析官方表格；候选不能直接提交任意数值或补丁进入 catalog。
+候选格式为 `{"schema_version":2,"requests":[]}`。空 requests 读取 registry 的各定价视图；可选择具体 `{vendor,url}` 分批采集。`selected_models` 可限定本批操作，但覆盖报告始终保留其他模型的未处理状态，不能用缩小集合冒充全量完成。所有事实由可信 `tables.py` 重新解析官方表格；候选不能直接提交任意数值或补丁进入 catalog。
 
 `.github/model-watch/registry.json` 保留每个语言/地区视图。先从定价页提取，不默认四处爬规格；语言只作为视图标记，实际币种必须由表格、单元格或邻近单位说明证明。国内/国际、不同币种分别取得证据，禁止换汇。补充官方页面可研究；未经 registry 定义计费范围的来源不能单独成为价格写入授权。
 
