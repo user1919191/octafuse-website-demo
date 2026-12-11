@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { REPOSITORY, guardDemo, guardOutput, readJson, sha, stable, strictJson, collect, plan, render, validateCatalog, report, debugReport, jsonWrite } from './core.mjs';
+import { canonicalGitContent } from '../model-watch/git-content.mjs';
 
 const root = process.cwd();
 const args = process.argv.slice(2);
@@ -64,7 +65,7 @@ async function publish() {
   }
   // Same-fingerprint stale branch after a failed PR call is safe to reuse only if its tree matches.
   const commit = await github(`/git/commits/${bundle.base_sha}`);
-  const tree = await github('/git/trees', 'POST', { base_tree: commit.tree.sha, tree: Object.entries(files).map(([file, value]) => ({ path: file, mode: '100644', type: 'blob', content: value.raw })) });
+  const tree = await github('/git/trees', 'POST', { base_tree: commit.tree.sha, tree: Object.entries(files).map(([file, value]) => ({ path: file, mode: '100644', type: 'blob', content: canonicalGitContent(root, file, value.raw).content })) });
   let branchRef;
   try { branchRef = await github(`/git/ref/heads/${encodeURIComponent(branch)}`); } catch (error) { if (!error.message.includes(': 404')) throw error; }
   let commitSha;

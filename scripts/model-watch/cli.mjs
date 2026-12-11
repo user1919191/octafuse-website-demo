@@ -46,13 +46,16 @@ export function inspect(root, dir) {
 
 // Public official pages only. Pin a validated DNS result to avoid rebinding;
 // validate every redirect, cap compressed AND decoded data, enforce wall timeout.
-export async function fetchOfficial(input, hosts, hops = 0) {
+export async function fetchOfficial(input, hosts, hops = 0, deadline = Date.now() + 30000) {
   if (hops > 4) throw new Error('Redirect limit exceeded');
   const url = checkUrl(input, hosts);
   const agent = proxyAgent(url.hostname);
   let lookup;
   if (!agent) {
-    const addresses = await dns.lookup(url.hostname, { all: true });
+    let timer;
+    const addresses = await Promise.race([dns.lookup(url.hostname, { all: true }), new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('DNS deadline exceeded')), Math.max(1, deadline - Date.now()));
+    })]).finally(() => clearTimeout(timer));
     if (!addresses.length || !addresses.every(a => publicAddress(a.address))) throw new Error('Non-public DNS');
     const address = addresses.find(a => a.family === 4) || addresses[0];
     lookup = (_host, options, done) => options.all ? done(null, [address]) : done(null, address.address, address.family);
@@ -65,12 +68,14 @@ export async function fetchOfficial(input, hosts, hops = 0) {
       res.on('error', reject);
       res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, bytes: Buffer.concat(chunks) }));
     });
-    const timer = setTimeout(() => req.destroy(new Error('Fetch deadline exceeded')), 25000);
+    const timer = setTimeout(() => { req.destroy(new Error('Fetch deadline exceeded')); agent?.destroy(); }, Math.max(1, deadline - Date.now()));
     req.on('close', () => clearTimeout(timer)); req.on('error', reject);
   });
   if ([301, 302, 303, 307, 308].includes(response.status)) {
     if (!response.headers.location) throw new Error('Missing redirect location');
-    return fetchOfficial(new URL(response.headers.location, url).href, hosts, hops + 1);
+    const next = new URL(response.headers.location, url);
+    if (!hosts.includes(next.hostname)) throw new Error('Unapproved redirect host: '+next.hostname);
+    return fetchOfficial(next.href, hosts, hops + 1, deadline);
   }
   if (response.status !== 200) throw new Error(`HTTP ${response.status}`);
   if (!/text\/|application\/(json|xhtml\+xml)/i.test(response.headers['content-type'] || '')) throw new Error('Unsupported content type');
@@ -147,6 +152,33 @@ async function main() {
   const option = (name, fallback) => { const i = args.indexOf('--' + name); return i < 0 ? fallback : args[i + 1]; };
   const dir = path.resolve(option('dir', DEFAULT_DIR));
   guardDemo(root); guardOutput(root, dir);
+  if (command?.startsWith('v2-')) {
+    const v2 = await import('./v2.mjs');
+    const candidatePath=path.resolve(option('candidate',path.join(dir,'candidate.json')));
+    guardOutput(root,candidatePath);
+    if(command==='v2-inspect') { console.log(JSON.stringify({models:v2.inspectV2(root,dir).models.length})); return; }
+    if(command==='v2-check-baseline') {
+      const task=boundedJson(path.join(dir,'task.json'));
+      for(const [file,hash]of Object.entries(task.baseline))if(sha(fs.readFileSync(path.join(root,file)))!==hash)throw Error('Protected baseline changed: '+file);
+      console.log('V2 protected files unchanged');return;
+    }
+    if(command==='v2-collect') {
+      const candidate=fs.existsSync(candidatePath)?v2.validateCandidate(boundedJson(candidatePath)):undefined;
+      if(!candidate)jsonWrite(candidatePath,{schema_version:2,requests:[]});
+      const b=await v2.collectV2(root,path.join(dir,'research'),candidate);v2.extractV2(root,path.join(dir,'research'));
+      console.log(JSON.stringify({sources:b.snapshots.length,failed:b.issues.length}));return;
+    }
+    if(command==='v2-prepare'||command==='v2-publish') {
+      const candidate=v2.validateCandidate(boundedJson(candidatePath));
+      const result=await v2.prepareV2(root,dir,candidate);
+      if(command==='v2-publish'){const {validateV2}=await import('./validate.mjs');validateV2(root,dir);const {publishV2}=await import('./publish.mjs');console.log(JSON.stringify(await publishV2(root,dir,result)));}
+      else console.log(JSON.stringify({status:result.proposal.status,operations:result.proposal.operations.length,blocked:result.proposal.blocked.length}));
+      return;
+    }
+    if(command==='v2-validate'){const {validateV2}=await import('./validate.mjs');console.log(JSON.stringify(validateV2(root,dir)));return;}
+    if(command==='v2-ci'){const {verifyCI}=await import('./ci.mjs');console.log(JSON.stringify(await verifyCI(root,dir)));return;}
+    throw Error('Unknown V2 command');
+  }
   if (command === 'inspect') console.log(JSON.stringify({ models: inspect(root, dir).models.length }));
   else if (command === 'fetch') console.log(JSON.stringify(await research(root, dir, option('vendor'), option('url'))));
   else if (command === 'collect') {

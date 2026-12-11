@@ -79,35 +79,54 @@ export function checkUrl(input, hosts) {
 // Confined runners (GitHub Actions + awf) expose an HTTP CONNECT proxy and block
 // every direct egress, so honour HTTPS_PROXY when present. Without a proxy the
 // hardened direct path (pinned DNS, public-address check) is unchanged.
-class TunnelAgent extends https.Agent {
-  constructor(hostname, endpoint) {
+export class TunnelAgent extends https.Agent {
+  constructor(hostname, endpoint, deadlineMs = 10000) {
     super({ keepAlive: false });
     this.targetHost = hostname;
     this.endpoint = endpoint;
+    this.deadlineMs = deadlineMs;
+    this.pending = new Set();
   }
 
   createConnection(_options, callback) {
     const socket = net.connect(Number(this.endpoint.port) || 3128, this.endpoint.hostname, () => {
       socket.write(`CONNECT ${this.targetHost}:443 HTTP/1.1\r\nHost: ${this.targetHost}:443\r\n\r\n`);
     });
+    this.pending.add(socket);
+    let completed = false;
+    const finish = (error, connection) => {
+      if (completed) return;
+      completed = true; clearTimeout(timer); this.pending.delete(socket);
+      socket.removeListener('close', onClose);
+      socket.removeListener('data', handshake);
+      if (error) socket.destroy();
+      callback(error, connection);
+    };
+    const onClose = () => finish(new Error('Proxy closed before TLS handshake'));
+    const timer = setTimeout(() => finish(new Error('Proxy CONNECT/TLS deadline exceeded')), this.deadlineMs);
+    socket.on('close', onClose);
     let buffer = '';
     const handshake = chunk => {
       buffer += chunk.toString('latin1');
       const boundary = buffer.indexOf('\r\n\r\n');
       if (boundary === -1) {
-        if (buffer.length > 16384) { socket.destroy(); callback(new Error('Proxy handshake too large')); }
+        if (buffer.length > 16384) finish(new Error('Proxy handshake too large'));
         return;
       }
       socket.removeListener('data', handshake);
       const status = buffer.slice(0, buffer.indexOf('\r\n'));
-      if (!/^HTTP\/1\.[01] 200/i.test(status)) { socket.destroy(); callback(new Error(`Proxy CONNECT rejected: ${status}`)); return; }
+      if (!/^HTTP\/1\.[01] 200/i.test(status)) { finish(new Error('Proxy CONNECT rejected')); return; }
       const rest = buffer.slice(boundary + 4);
       if (rest) socket.unshift(Buffer.from(rest, 'latin1'));
-      callback(null, tls.connect({ socket, servername: this.targetHost }));
+      const connection = tls.connect({ socket, servername: this.targetHost });
+      connection.once('secureConnect', () => finish(null, connection));
+      connection.on('error', error => finish(error));
     };
     socket.on('data', handshake);
-    socket.on('error', callback);
+    socket.on('error', error => finish(error));
   }
+
+  destroy() { for (const socket of this.pending) socket.destroy(); this.pending.clear(); super.destroy(); }
 }
 
 export function proxyAgent(hostname) {
@@ -116,17 +135,21 @@ export function proxyAgent(hostname) {
   return new TunnelAgent(hostname, new URL(proxy));
 }
 
-async function fetchPage(input, source, policy, hops = 0) {
+async function fetchPage(input, source, policy, hops = 0, deadline = Date.now() + policy.timeout_ms) {
   assert(hops <= 4, 'Too many redirects');
   const url = checkUrl(input, source.allowed_hosts);
   const agent = proxyAgent(url.hostname);
   let lookup;
   if (!agent) {
-    const addresses = await dns.lookup(url.hostname, { all: true });
+    let dnsTimer;
+    const addresses = await Promise.race([dns.lookup(url.hostname, { all: true }), new Promise((_, reject) => {
+      dnsTimer = setTimeout(() => reject(new Error('DNS deadline exceeded')), Math.max(1, deadline - Date.now()));
+    })]).finally(() => clearTimeout(dnsTimer));
     assert(addresses.length && addresses.every(a => publicAddress(a.address)), 'Non-public DNS result');
     const chosen = addresses.find(a => a.family === 4) ?? addresses[0];
     lookup = (_host, options, callback) => options.all ? callback(null, [chosen]) : callback(null, chosen.address, chosen.family);
   }
+  assert(Date.now() < deadline, 'Fetch deadline exceeded');
   const result = await new Promise((resolve, reject) => {
     const request = https.get(url, {
       headers: { 'User-Agent': 'Octafuse-Demo-Catalog-Watch/1.0', Accept: 'text/html, application/json, text/plain', 'Accept-Encoding': 'identity' },
@@ -137,12 +160,13 @@ async function fetchPage(input, source, policy, hops = 0) {
       response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, body: Buffer.concat(chunks) }));
       response.on('error', reject);
     });
-    request.setTimeout(policy.timeout_ms, () => request.destroy(new Error('Request timed out')));
+    const timer = setTimeout(() => { request.destroy(new Error('Fetch deadline exceeded')); agent?.destroy(); }, Math.max(1, deadline - Date.now()));
+    request.on('close', () => clearTimeout(timer));
     request.on('error', reject);
   });
   if ([301, 302, 303, 307, 308].includes(result.status)) {
     assert(result.headers.location, 'Redirect without Location');
-    return fetchPage(new URL(result.headers.location, url).href, source, policy, hops + 1);
+    return fetchPage(new URL(result.headers.location, url).href, source, policy, hops + 1, deadline);
   }
   assert(result.status === 200, `HTTP ${result.status}`);
   assert(/text\/|application\/(json|xhtml\+xml)/i.test(result.headers['content-type'] ?? ''), 'Unsupported content type');

@@ -39,7 +39,7 @@ test('Python parser/filter and original planner preserve null/CNY/CRLF while edi
   execFileSync('git', ['init', '--quiet'], { cwd: fixture });
   execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/user1919191/octafuse-website-demo.git'], { cwd: fixture });
   const file = 'catalog/models/deepseek.json';
-  const original = fs.readFileSync(path.join(fixture, file), 'utf8');
+  const original = fs.readFileSync(path.join(root, 'scripts/model-watch/fixtures/deepseek-baseline.json'), 'utf8').replace(/\r?\n/g, '\r\n');
   const before = original.replace('"context_window": 1000000', '"context_window": 900000');
   assert.notEqual(before, original);
   fs.writeFileSync(path.join(fixture, file), before);

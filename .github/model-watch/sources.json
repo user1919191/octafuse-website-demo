@@ -1,20 +1,143 @@
 {
   "repository": "user1919191/octafuse-website-demo",
   "vendors": {
-    "aliyun": {"roots": ["https://help.aliyun.com/zh/model-studio/model-pricing", "https://www.alibabacloud.com/help/en/model-studio/model-pricing"], "hosts": ["help.aliyun.com", "www.alibabacloud.com"]},
-    "anthropic": {"roots": ["https://platform.claude.com/docs/en/about-claude/pricing.md"], "hosts": ["platform.claude.com"]},
-    "bytedance": {"roots": ["https://ark.volcengine.com/region:cn-beijing/docs/model-pricing.md"], "hosts": ["ark.volcengine.com", "docs.byteplus.com"]},
-    "deepseek": {"roots": ["https://api-docs.deepseek.com/quick_start/pricing/", "https://api-docs.deepseek.com/zh-cn/quick_start/pricing.md"], "hosts": ["api-docs.deepseek.com"]},
-    "elevenlabs": {"roots": ["https://elevenlabs.io/pricing/api"], "hosts": ["elevenlabs.io"]},
-    "google": {"roots": ["https://ai.google.dev/gemini-api/docs/pricing"], "hosts": ["ai.google.dev"]},
-    "meituan": {"roots": ["https://longcat.chat/platform/docs/zh/pricing/long-cat-2.0"], "hosts": ["longcat.chat"]},
-    "minimax": {"roots": ["https://platform.minimax.cn/docs/pricing/overview.md", "https://platform.minimax.io/docs/pricing/overview.md"], "hosts": ["platform.minimax.cn", "platform.minimaxi.com", "platform.minimax.io"]},
-    "moonshot": {"roots": ["https://platform.kimi.com/docs/pricing/chat", "https://platform.kimi.ai/docs/pricing/chat"], "hosts": ["platform.kimi.com", "platform.kimi.ai"]},
-    "openai": {"roots": ["https://developers.openai.com/api/docs/pricing", "https://openai.com/api/pricing/"], "hosts": ["developers.openai.com", "openai.com"]},
-    "stepfun": {"roots": ["https://platform.stepfun.com/docs/zh/guides/pricing/details.md", "https://platform.stepfun.ai/docs/en/guides/pricing/details.md"], "hosts": ["platform.stepfun.com", "platform.stepfun.ai"]},
-    "tencent": {"roots": ["https://cloud.tencent.com/document/product/1823/130055"], "hosts": ["cloud.tencent.com", "www.tencentcloud.com"]},
-    "xai": {"roots": ["https://docs.x.ai/developers/pricing"], "hosts": ["docs.x.ai"]},
-    "xiaomi": {"roots": ["https://mimo.mi.com/docs/zh-CN/price/pay-as-you-go.md"], "hosts": ["mimo.mi.com"]},
-    "zhipu": {"roots": ["https://docs.bigmodel.cn/cn/guide/start/pricing.md", "https://docs.z.ai/guides/overview/pricing.md"], "hosts": ["docs.bigmodel.cn", "docs.z.ai"]}
+    "aliyun": {
+      "roots": [
+        "https://help.aliyun.com/zh/model-studio/model-pricing",
+        "https://www.alibabacloud.com/help/en/model-studio/model-pricing"
+      ],
+      "hosts": [
+        "help.aliyun.com",
+        "www.alibabacloud.com"
+      ]
+    },
+    "anthropic": {
+      "roots": [
+        "https://platform.claude.com/docs/en/about-claude/pricing.md"
+      ],
+      "hosts": [
+        "platform.claude.com"
+      ]
+    },
+    "bytedance": {
+      "roots": [
+        "https://ark.volcengine.com/region:cn-beijing/docs/model-pricing.md"
+      ],
+      "hosts": [
+        "ark.volcengine.com",
+        "docs.byteplus.com"
+      ]
+    },
+    "deepseek": {
+      "roots": [
+        "https://api-docs.deepseek.com/quick_start/pricing/",
+        "https://api-docs.deepseek.com/zh-cn/quick_start/pricing.md"
+      ],
+      "hosts": [
+        "api-docs.deepseek.com"
+      ]
+    },
+    "elevenlabs": {
+      "roots": [
+        "https://elevenlabs.io/pricing/api"
+      ],
+      "hosts": [
+        "elevenlabs.io"
+      ]
+    },
+    "google": {
+      "roots": [
+        "https://ai.google.dev/gemini-api/docs/pricing"
+      ],
+      "hosts": [
+        "ai.google.dev",
+        "aistudio.google.com"
+      ]
+    },
+    "meituan": {
+      "roots": [
+        "https://longcat.chat/platform/docs/zh/pricing/long-cat-2.0"
+      ],
+      "hosts": [
+        "longcat.chat"
+      ]
+    },
+    "minimax": {
+      "roots": [
+        "https://platform.minimax.cn/docs/pricing/overview.md",
+        "https://platform.minimax.io/docs/pricing/overview.md"
+      ],
+      "hosts": [
+        "platform.minimax.cn",
+        "platform.minimaxi.com",
+        "platform.minimax.io"
+      ]
+    },
+    "moonshot": {
+      "roots": [
+        "https://platform.kimi.com/docs/pricing/chat",
+        "https://platform.kimi.ai/docs/pricing/chat"
+      ],
+      "hosts": [
+        "platform.kimi.com",
+        "platform.kimi.ai"
+      ]
+    },
+    "openai": {
+      "roots": [
+        "https://developers.openai.com/api/docs/pricing",
+        "https://openai.com/api/pricing/"
+      ],
+      "hosts": [
+        "developers.openai.com",
+        "openai.com"
+      ]
+    },
+    "stepfun": {
+      "roots": [
+        "https://platform.stepfun.com/docs/zh/guides/pricing/details.md",
+        "https://platform.stepfun.ai/docs/en/guides/pricing/details.md"
+      ],
+      "hosts": [
+        "platform.stepfun.com",
+        "platform.stepfun.ai"
+      ]
+    },
+    "tencent": {
+      "roots": [
+        "https://cloud.tencent.com/document/product/1823/130055"
+      ],
+      "hosts": [
+        "cloud.tencent.com",
+        "www.tencentcloud.com"
+      ]
+    },
+    "xai": {
+      "roots": [
+        "https://docs.x.ai/developers/pricing"
+      ],
+      "hosts": [
+        "docs.x.ai",
+        "docs.grok.com"
+      ]
+    },
+    "xiaomi": {
+      "roots": [
+        "https://mimo.mi.com/docs/zh-CN/price/pay-as-you-go.md"
+      ],
+      "hosts": [
+        "mimo.mi.com"
+      ]
+    },
+    "zhipu": {
+      "roots": [
+        "https://docs.bigmodel.cn/cn/guide/start/pricing.md",
+        "https://docs.z.ai/guides/overview/pricing.md"
+      ],
+      "hosts": [
+        "docs.bigmodel.cn",
+        "docs.z.ai"
+      ]
+    }
   }
 }
